@@ -45,8 +45,10 @@ The model service venv on macOS is `model_service/.venv-mac` (Python 3.12).
 
 AI features end to end: text emotion (27 fine-grained + 6 core), voice journal (Whisper + WavLM over
 the whole recording, fused with the words), and a local LLM for intent, CBT reflection prompts and
-memories. They appear in Journal, Mood & Insights (Emotion Scoreboard), AI Companion, the doctor's
-Shared Journals, and the admin dashboard's AI Model Service card.
+memories, plus "Chat with your past" (semantic search over your own journal with sentence embeddings,
+answered by the local LLM from the matching entries). They appear in Journal, Mood & Insights (Emotion
+Scoreboard), AI Companion, Chat with Your Past, the doctor's Shared Journals, and the admin dashboard's
+AI Model Service card.
 
 One-time setup for the AI models (GPU recommended; see `model_service/README.md`):
 

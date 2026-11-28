@@ -7,6 +7,8 @@ const COLLECTIONS = Object.freeze({
   THERAPIST_BRIDGES: 'therapist_bridges',
   MEMORIES: 'memories',
   JOURNAL_ENTRIES: 'journal_entries',
+  // doc id = journal entry id; sentence embedding of the entry for "Chat with your past"
+  JOURNAL_EMBEDDINGS: 'journal_embeddings',
   REFLECTION_PROMPTS: 'reflection_prompts_and_responses',
   RED_FLAG_ALERTS: 'red_flag_alert_logs',
   CONSENT_AUDIT: 'consent_audit_logs',

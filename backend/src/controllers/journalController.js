@@ -34,6 +34,15 @@ async function createVoice(req, res, next) {
   }
 }
 
+async function askPast(req, res, next) {
+  try {
+    const result = await journalService.askPast(req.user.uid, req.body.question);
+    return success(res, result);
+  } catch (err) {
+    next(err);
+  }
+}
+
 async function list(req, res, next) {
   try {
     const result = await journalService.listEntries(req.user.uid, req.query);
@@ -77,6 +86,7 @@ async function remove(req, res, next) {
 module.exports = {
   create,
   createVoice,
+  askPast,
   list,
   getById,
   update,

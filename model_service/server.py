@@ -45,8 +45,9 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(mess
 # --------------------------------------------------------------------------- config
 HERE = Path(__file__).resolve().parent
 MODEL_DIR = Path(os.getenv("SENTIMED_MODEL_DIR", HERE.parent / "Sentic Med AI_ML")).resolve()
-# Folder holding soulscribe_v8.pt + label_list.json (+ thresholds.json). Not shipped yet.
-TEXT_MODEL_DIR = Path(os.getenv("SENTIMED_TEXT_MODEL_DIR", MODEL_DIR / "text_model")).resolve()
+# SoulScribe V8 text model: model_weights_text_model.pt + label_list.json + thresholds.json,
+# shipped in the root of MODEL_DIR. SENTIMED_TEXT_MODEL_DIR overrides the folder.
+TEXT_MODEL_DIR = Path(os.getenv("SENTIMED_TEXT_MODEL_DIR", MODEL_DIR)).resolve()
 WAVLM_BASE = os.getenv("WAVLM_BASE", "microsoft/wavlm-large")      # config + feature extractor only
 WHISPER_MODEL = os.getenv("WHISPER_MODEL", "openai/whisper-small")
 LOAD_WHISPER = os.getenv("LOAD_WHISPER", "true").lower() == "true"
@@ -56,6 +57,9 @@ API_KEY = os.getenv("MODEL_API_KEY", "")                           # optional sh
 LOAD_LLM = os.getenv("LOAD_LLM", "true").lower() == "true"
 LLM_MODEL = os.getenv("LLM_MODEL", "Qwen/Qwen2.5-1.5B-Instruct")
 LLM_DEVICE = os.getenv("LLM_DEVICE") or None                       # default: cuda > mps > cpu
+# Sentence embeddings for "Chat with your past" (semantic journal search)
+LOAD_EMBEDDER = os.getenv("LOAD_EMBEDDER", "true").lower() == "true"
+EMBED_MODEL = os.getenv("EMBED_MODEL", "sentence-transformers/all-MiniLM-L6-v2")
 FFMPEG = os.getenv("FFMPEG_PATH") or shutil.which("ffmpeg")
 if FFMPEG:  # the Whisper pipeline also calls "ffmpeg" by name when given a file path
     os.environ["PATH"] = str(Path(FFMPEG).parent) + os.pathsep + os.environ.get("PATH", "")
@@ -85,12 +89,25 @@ import fusion_pipeline as fusion  # noqa: E402  (imports audio_mod; paths patche
 fusion.AUDIO_WEIGHTS_PATH = audio_mod.BEST_MODEL_PATH
 fusion.AUDIO_CLASSES_PATH = audio_mod.LABEL_ENCODER_PATH
 fusion.WHISPER_MODEL = WHISPER_MODEL
-fusion.TEXT_WEIGHTS_PATH = str(TEXT_MODEL_DIR / "soulscribe_v8.pt")
-fusion.TEXT_LABELS_PATH = str(TEXT_MODEL_DIR / "label_list.json")
-# thresholds.json shipped next to the audio weights has 27 values = the TEXT model's thresholds
-_thr = TEXT_MODEL_DIR / "thresholds.json"
-fusion.TEXT_THRESHOLDS_PATH = str(_thr if _thr.exists() else MODEL_DIR / "thresholds.json")
-fusion.PARAMS_PATH = str(MODEL_DIR / "fusion_params.json")  # absent -> temperatures 1.0
+
+def _text_model_files() -> tuple[Path, Path, Path]:
+    """(weights, label_list.json, thresholds.json) of SoulScribe V8.
+
+    The ML team ships model_weights_text_model.pt; the older layout text_model/soulscribe_v8.pt
+    is still accepted. label_list.json and thresholds.json sit next to the weights."""
+    for weights in (TEXT_MODEL_DIR / "model_weights_text_model.pt",
+                    TEXT_MODEL_DIR / "text_model" / "soulscribe_v8.pt",
+                    TEXT_MODEL_DIR / "soulscribe_v8.pt"):
+        if weights.exists():
+            break
+    else:
+        weights = TEXT_MODEL_DIR / "model_weights_text_model.pt"
+    return weights, weights.parent / "label_list.json", weights.parent / "thresholds.json"
+
+
+_tw, _tl, _tt = _text_model_files()
+fusion.TEXT_WEIGHTS_PATH, fusion.TEXT_LABELS_PATH, fusion.TEXT_THRESHOLDS_PATH = str(_tw), str(_tl), str(_tt)
+fusion.PARAMS_PATH = str(MODEL_DIR / "fusion_params.json")  # never shipped -> temperatures 1.0 (no change)
 
 NEGATIVE = ("anger", "disgust", "fear", "sadness")
 
@@ -176,7 +193,8 @@ def voice_scores_from_last() -> dict | None:
     return {c: round(float(p), 4) for c, p in zip(B["audio_classes"], p7)}
 
 # --------------------------------------------------------------------------- loading
-B: dict = {"text_model": None, "asr": None, "audio_model": None, "text_model_name": None, "llm": None}
+B: dict = {"text_model": None, "asr": None, "audio_model": None, "text_model_name": None, "llm": None,
+           "embedder": None}
 
 
 def load_models():
@@ -197,7 +215,7 @@ def load_models():
         # That checkpoint was trained on raw text; SoulScribe's lower-case/strip cleaning would hurt it
         fusion.clean_text = text_backend.raw_text
         B["text_model_name"] = TEXT_FALLBACK.split("/")[-1]
-        log.info("SoulScribe weights not found in %s -> using interim text model %s", TEXT_MODEL_DIR, TEXT_FALLBACK)
+        log.info("SoulScribe weights not found (%s) -> using interim text model %s", fusion.TEXT_WEIGHTS_PATH, TEXT_FALLBACK)
     else:
         log.warning("Text model NOT found in %s -> text analysis disabled, audio runs voice-only",
                     TEXT_MODEL_DIR)
@@ -214,6 +232,13 @@ def load_models():
             B["llm"] = llm_backend.LocalLLM(LLM_MODEL, device=LLM_DEVICE)
         except Exception as e:  # the service still runs; intent/reflection/memories fall back to rules
             log.error("Local LLM not loaded (%s): %s", LLM_MODEL, e)
+
+    if LOAD_EMBEDDER:
+        try:
+            import embed_backend
+            B["embedder"] = embed_backend.Embedder(EMBED_MODEL)
+        except Exception as e:  # the backend then searches the journal by keywords
+            log.error("Embedding model not loaded (%s): %s", EMBED_MODEL, e)
 
 
 # --------------------------------------------------------------------------- helpers
@@ -305,6 +330,7 @@ def health():
             "llm": B["llm"] is not None,
             "llm_model": B["llm"].model_id if B["llm"] else None,
             "llm_device": B["llm"].device if B["llm"] else None,
+            "embedder": B["embedder"].model_id if B["embedder"] else None,
         },
         "audio_classes": B.get("audio_classes"),
     }
@@ -321,7 +347,7 @@ def emotions(req: EmotionReq, authorization: str | None = Header(None)):
     check_key(authorization)
     if B["text_model"] is None:
         # 503 makes the backend use its built-in fallback for text entries
-        raise HTTPException(503, "Text model (soulscribe_v8.pt) not installed")
+        raise HTTPException(503, "Text model (SoulScribe V8) not installed")
     return text_emotions(req.content)
 
 
@@ -376,6 +402,48 @@ def reflection(req: ContentReq, authorization: str | None = Header(None)):
 def memories(req: ContentReq, authorization: str | None = Header(None)):
     check_key(authorization)
     return _llm_analysis(req)["memories"]
+
+
+class EmbedReq(BaseModel):
+    texts: list[str] = Field(min_length=1, max_length=64)
+
+
+@app.post("/api/analysis/embed")
+def embed(req: EmbedReq, authorization: str | None = Header(None)):
+    """Unit-length sentence vectors (cosine similarity = dot product)."""
+    check_key(authorization)
+    if B["embedder"] is None:
+        raise HTTPException(503, "Embedding model not loaded")
+    texts = [str(t)[:4000] for t in req.texts]
+    return {"model": B["embedder"].model_id, "dim": B["embedder"].dim, "embeddings": B["embedder"].embed(texts)}
+
+
+class AskEntry(BaseModel):
+    id: str = Field(max_length=200)
+    date: str | None = Field(default=None, max_length=40)
+    text: str = Field(max_length=10000)
+    emotion: str | None = Field(default=None, max_length=60)
+
+
+class AskReq(BaseModel):
+    question: str = Field(min_length=2, max_length=500)
+    entries: list[AskEntry] = Field(min_length=1, max_length=12)
+
+
+@app.post("/api/analysis/ask")
+def ask(req: AskReq, authorization: str | None = Header(None)):
+    """Answers a question about the user's past from the journal entries the backend retrieved."""
+    import llm_backend
+    check_key(authorization)
+    if B["llm"] is None:
+        raise HTTPException(503, "Local LLM not loaded")
+    try:
+        r = B["llm"].answer(req.question, [e.model_dump() for e in req.entries])
+    except llm_backend.LLMUnavailable as e:
+        raise HTTPException(503, str(e))
+    used = req.entries[:llm_backend.ASK_MAX_ENTRIES]
+    return {"answer": r["answer"], "cited_entry_ids": [used[i - 1].id for i in r["cited"]],
+            "provenance": _llm_provenance()}
 
 
 @app.post("/api/analysis/audio")

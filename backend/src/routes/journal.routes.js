@@ -7,6 +7,7 @@ const {
   createJournalEntrySchema,
   createVoiceEntryQuerySchema,
   updateJournalEntrySchema,
+  askPastSchema,
   queryJournalEntriesSchema
 } = require('../schemas/journal.schema');
 
@@ -25,6 +26,8 @@ router.post(
   validate(createVoiceEntryQuerySchema, 'query'),
   journalController.createVoice
 );
+// "Chat with your past": semantic search over the caller's own entries + a grounded answer
+router.post('/ask', analysisLimiter, validate(askPastSchema, 'body'), journalController.askPast);
 router.get('/', validate(queryJournalEntriesSchema, 'query'), journalController.list);
 router.get('/:entryId', journalController.getById);
 router.patch('/:entryId', validate(updateJournalEntrySchema, 'body'), journalController.update);

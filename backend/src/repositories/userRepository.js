@@ -137,6 +137,7 @@ class UserRepository {
     // 2. Fetch and delete user-owned collections in batches
     const collectionsToPurge = [
       COLLECTIONS.JOURNAL_ENTRIES,
+      COLLECTIONS.JOURNAL_EMBEDDINGS,
       COLLECTIONS.MEMORIES,
       COLLECTIONS.REFLECTION_PROMPTS,
       COLLECTIONS.RED_FLAG_ALERTS,

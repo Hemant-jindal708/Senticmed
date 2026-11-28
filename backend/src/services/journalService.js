@@ -5,6 +5,7 @@ const safetyService = require('./safetyService');
 const modelService = require('./modelService');
 const accessPolicy = require('./accessPolicy');
 const fitnessRepository = require('../repositories/fitnessRepository');
+const pastService = require('./pastService');
 const { Timestamp } = require('../config/firebase/firestore');
 const logger = require('../utils/logger');
 
@@ -123,6 +124,9 @@ class JournalService {
     if (safetyFlags.severity_flag === 'high') {
       await this.dispatchHighSeverityAlerts(userId, savedEntry.id);
     }
+
+    // Embed for "Chat with your past" in the background; journaling never waits for it
+    pastService.indexEntry(savedEntry);
 
     return { ...savedEntry, access: 'owner' };
   }
@@ -258,6 +262,7 @@ class JournalService {
     if (res.notFound) throw notFound();
     if (res.forbidden) throw notOwner();
     if (becameHighSeverity) await this.dispatchHighSeverityAlerts(userId, id);
+    if (payload.masked_content !== undefined) pastService.indexEntry(res.data);
     return { ...res.data, visibility: accessPolicy.entryVisibility(res.data), access: 'owner' };
   }
 
@@ -265,7 +270,13 @@ class JournalService {
     const res = await journalRepository.delete(id, userId);
     if (res.notFound) throw notFound();
     if (res.forbidden) throw notOwner();
+    await pastService.removeEntry(id);
     return res;
+  }
+
+  /** "Chat with your past": a question about the user's own journal (see pastService). */
+  async askPast(userId, question) {
+    return pastService.ask(userId, question, { scrub: scrubPII });
   }
 }
 

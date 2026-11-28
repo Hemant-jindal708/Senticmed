@@ -141,7 +141,14 @@ const queryJournalEntriesSchema = z.object({
   severity: z.enum(['normal', 'moderate', 'high']).optional()
 });
 
+const askPastSchema = z
+  .object({
+    question: z.string().trim().min(2, 'Ask a question of at least 2 characters').max(500)
+  })
+  .strict();
+
 module.exports = {
+  askPastSchema,
   createJournalEntrySchema,
   createVoiceEntryQuerySchema,
   updateJournalEntrySchema,

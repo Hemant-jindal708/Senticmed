@@ -376,6 +376,7 @@ additions remain valid; the backend treats missing fields safely (see notes).
 | `messages` | auto | `patient_id`, `doctor_id`, `sender_id`, `sender_role`, `sender_name`, `text`, `created_at` | Both parties, while consent is active |
 | `clinics` | auto | `name`, `location`, `contact`, `status` | Read: signed-in users; write: admins |
 | `admin_audit_logs` | auto | `actor_id`, `actor_role`, `action` (SET_ROLE, UPDATE_DOCTOR_PROFILE, ADD_CLINIC), `target_id`, `details`, `timestamp` | Admin read; append-only |
+| `journal_embeddings` | journal entry id | `user_id`, `entry_id`, `model`, `dim`, `vector` (number[]), `content_hash` (sha256 prefix of the masked text), `updated_at` | Backend only, owner's "Chat with your past" searches; never returned to clients. Deleted with the entry and with the account |
 
 All new queries are equality-only (automatic single-field indexes) except the doctor's
 shared-journal list, which uses composite index `journal_entries (user_id, visibility, created_at DESC)`.

@@ -79,7 +79,7 @@ Write-Host ''
 try {
   $m = (Invoke-RestMethod -Uri 'http://localhost:5000/api/health/model' -TimeoutSec 5).data
   if ($m.adapter -eq 'mock') { Write-Host 'AI: backend uses BUILT-IN rules (set USE_MOCK_MODELS=false and MODEL_API_BASE_URL in backend\.env)' -ForegroundColor Yellow }
-  elseif ($m.status -eq 'healthy') { Write-Host ("AI: live on {0} - voice:{1} text:{2} ({3}) whisper:{4}" -f $m.upstream.device, $m.upstream.models.audio_wavlm, $m.upstream.models.text_soulscribe, $m.upstream.models.text_model, $m.upstream.models.whisper) -ForegroundColor Green }
+  elseif ($m.status -eq 'healthy') { Write-Host ("AI: live on {0} - voice:{1} text:{2} ({3}) whisper:{4} llm:{5} search:{6}" -f $m.upstream.device, $m.upstream.models.audio_wavlm, $m.upstream.models.text_soulscribe, $m.upstream.models.text_model, $m.upstream.models.whisper, $m.upstream.models.llm, [bool]$m.upstream.models.embedder) -ForegroundColor Green }
   else { Write-Host 'AI: model service unreachable - backend falls back to built-in rules' -ForegroundColor Yellow }
 } catch { Write-Host 'AI: could not query the backend' -ForegroundColor Yellow }
 

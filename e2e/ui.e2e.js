@@ -210,7 +210,8 @@ async function writeEntry(page, text, tag) {
 
     await r.step('AI companion replies through the backend; crisis language gets safety resources', async () => {
       await nav(page, 'AI Companion');
-      const input = page.getByPlaceholder('Share what you are feeling...');
+      // placeholder depends on whether the browser can record (voice input)
+      const input = page.getByPlaceholder(/Share what you are feeling|Type or tap the mic/);
       await input.fill('I am stressed about a work deadline');
       await page.getByRole('button', { name: /^Send$/ }).click();
       await page.getByText('What specifically felt most challenging about this situation').waitFor();
@@ -221,6 +222,20 @@ async function writeEntry(page, text, tag) {
       await nav(page, 'Dashboard');
       await nav(page, 'AI Companion');
       await page.getByText('I am stressed about a work deadline').waitFor();
+    });
+
+    await r.step('chat with your past: a question finds the matching journal entry', async () => {
+      await nav(page, 'Chat with Your Past');
+      await page.getByLabel('Ask a question about your journal').fill('When did I walk by the lake?');
+      await page.getByRole('button', { name: /^Ask$/ }).click();
+      await page.getByText('Matching entries').waitFor();
+      await page.locator('p', { hasText: 'Walked by the lake' }).first().waitFor();
+      await page.waitForTimeout(800); // let the answer card finish fading in
+      await shot('07-chat-with-your-past');
+      // answers survive switching screens (in memory only)
+      await nav(page, 'Dashboard');
+      await nav(page, 'Chat with Your Past');
+      await page.getByText('When did I walk by the lake?').waitFor();
     });
 
     await r.step('validation: an invalid phone number is rejected before saving the profile', async () => {

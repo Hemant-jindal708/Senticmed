@@ -72,7 +72,7 @@ m = json.load(sys.stdin)["data"]
 if m.get("adapter") == "mock": print("AI: backend uses BUILT-IN rules (set USE_MOCK_MODELS=false and MODEL_API_BASE_URL in backend/.env)")
 elif m.get("status") == "healthy":
     u = m["upstream"]; ms = u["models"]
-    print(f"AI: live on {u[\"device\"]} - voice:{ms[\"audio_wavlm\"]} text:{ms[\"text_soulscribe\"]} ({ms[\"text_model\"]}) whisper:{ms[\"whisper\"]}")
+    print(f"AI: live on {u[\"device\"]} - voice:{ms[\"audio_wavlm\"]} text:{ms[\"text_soulscribe\"]} ({ms[\"text_model\"]}) whisper:{ms[\"whisper\"]} llm:{ms.get(\"llm\")} search:{bool(ms.get(\"embedder\"))}")
 else: print("AI: model service unreachable - backend falls back to built-in rules")
 ' 2>/dev/null || echo 'AI: could not query the backend'
 

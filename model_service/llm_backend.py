@@ -103,6 +103,17 @@ def refine(result: dict, content: str) -> dict:
     return result
 
 
+ASK_MAX_ENTRIES = 6
+ASK_CHARS_PER_ENTRY = 700
+ASK_MAX_NEW_TOKENS = 220
+ASK_SYSTEM_PROMPT = """You help a person look back at their own private wellbeing journal.
+You get numbered journal entries they wrote and a question from them. Answer in 2-5 short, warm
+sentences, speaking to them as "you". Use ONLY what the entries say. When several entries are relevant,
+cover each of them briefly (with its date) instead of only the first, and answer every part of the
+question. Cite the entries you used like [1] or [2]. If the entries do not answer the question, say so honestly
+in one sentence. Never diagnose, never give medical advice, never invent events, people or dates."""
+
+
 class LLMUnavailable(Exception):
     pass
 
@@ -208,20 +219,44 @@ class LocalLLM:
         log.info("Local LLM loaded: %s on %s (%s)", model_id, device, dtype)
 
     def _generate(self, user_text: str) -> str:
-        messages = [
+        return self._chat([
             {"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": FEW_SHOT_USER},
             {"role": "assistant", "content": FEW_SHOT_ASSISTANT},
             {"role": "user", "content": user_text},
-        ]
+        ], self.max_new_tokens)
+
+    def _chat(self, messages: list[dict], max_new_tokens: int) -> str:
         prompt = self.tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
         inputs = self.tokenizer(prompt, return_tensors="pt").to(self.device)
         with torch.no_grad():
             out = self.model.generate(
-                **inputs, max_new_tokens=self.max_new_tokens, do_sample=False,
+                **inputs, max_new_tokens=max_new_tokens, do_sample=False,
                 repetition_penalty=1.05, pad_token_id=self.tokenizer.eos_token_id,
             )
         return self.tokenizer.decode(out[0, inputs["input_ids"].shape[1]:], skip_special_tokens=True)
+
+    def answer(self, question: str, entries: list[dict]) -> dict:
+        """'Chat with your past': answers a question from the retrieved journal entries only.
+
+        entries: [{date, text, emotion}] in relevance order, numbered [1]..[n] in the prompt.
+        Returns {answer, cited: [1-based entry numbers]}; raises LLMUnavailable if unusable."""
+        question = question.strip()[:500]
+        blocks = []
+        for i, e in enumerate(entries[:ASK_MAX_ENTRIES], start=1):
+            emo = f", feeling: {e['emotion']}" if e.get("emotion") else ""
+            blocks.append(f"[{i}] ({e.get('date') or 'undated'}{emo})\n{str(e.get('text', ''))[:ASK_CHARS_PER_ENTRY]}")
+        user = "Journal entries:\n\n" + "\n\n".join(blocks) + f"\n\nQuestion: {question}"
+        with self._lock:
+            text = self._chat([{"role": "system", "content": ASK_SYSTEM_PROMPT},
+                               {"role": "user", "content": user}], ASK_MAX_NEW_TOKENS)
+        text = text.strip().strip('"').strip()
+        if len(text) < 15:
+            raise LLMUnavailable("answer too short")
+        n = len(blocks)
+        cited = sorted({int(m) for m in re.findall(r"\[(\d{1,2})\]", text) if 1 <= int(m) <= n})
+        text = re.sub(r"\[(\d{1,2})\]", lambda m: m.group(0) if 1 <= int(m.group(1)) <= n else "", text)
+        return {"answer": text[:1500], "cited": cited}
 
     def analyse(self, content: str, emotion_hint: str | None = None) -> dict:
         """Intent + reflection + memories for one text. Cached by text; raises LLMUnavailable."""

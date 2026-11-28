@@ -245,7 +245,9 @@ def clean_text(text):
     Same preprocessing as the training CSV's cleaned_text column
     (checked: reproduces 99.999% of training rows exactly).
     """
-    text = str(text).replace("\u0092", "'").replace("’", "'")
+    text = str(text)
+    text = re.sub(r"https?\S+", "", text)   # training clean() strips URLs before the char filter
+    text = text.replace("\u0092", "'").replace("’", "'")
     text = emoji.demojize(text.lower())
     text = re.sub(r"[^a-z_:\s]", "", text)
     return re.sub(r"\s+", " ", text).strip()
@@ -253,7 +255,7 @@ def clean_text(text):
 
 def load_text_model():
     model = SoulScribeV8()
-    model.load_state_dict(torch.load(TEXT_WEIGHTS_PATH, map_location=DEVICE))
+    model.load_state_dict(torch.load(TEXT_WEIGHTS_PATH, map_location=DEVICE, weights_only=True))
     model.to(DEVICE).eval()
     tokenizer = AutoTokenizer.from_pretrained(TEXT_TOKENIZER)
     with open(TEXT_LABELS_PATH) as f:

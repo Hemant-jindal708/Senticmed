@@ -279,6 +279,18 @@ class HttpModelAdapter {
     return res.data;
   }
 
+  async embedTexts(texts) {
+    const res = await this.client.post('/api/analysis/embed', { texts });
+    return res.data;
+  }
+
+  async answerFromPast(question, entries) {
+    const res = await this.client.post('/api/analysis/ask', { question, entries }, {
+      timeout: Math.max(this.timeoutMs, 60000) // a free-text answer is longer than the JSON analysis
+    });
+    return res.data;
+  }
+
   /** Sends a recording as multipart/form-data; returns { transcript, detected_emotions, ... }. */
   async analyzeAudio(buffer, mimeType = 'application/octet-stream', filename = 'recording.webm') {
     const form = new FormData();
@@ -323,6 +335,15 @@ const RESULT_SCHEMAS = {
     .passthrough(),
   generateReflection: z.object({ prompt_text: z.string().min(1), prompt_type: z.string().optional() }).passthrough(),
   extractMemories: z.array(z.object({ text: z.string().min(1), type: z.string().min(1), score: unitScore }).passthrough()),
+  embedTexts: z.object({
+    model: z.string().min(1),
+    dim: z.number().int().positive(),
+    embeddings: z.array(z.array(z.number()))
+  }),
+  answerFromPast: z.object({
+    answer: z.string().min(1),
+    cited_entry_ids: z.array(z.string()).default([])
+  }).passthrough(),
   analyzeAudio: z
     .object({
       transcript: z.string(),
@@ -418,6 +439,32 @@ class ModelService {
 
   async extractMemories(content, primaryEmotion) {
     return this._call('extractMemories', [content, primaryEmotion]);
+  }
+
+  /**
+   * Semantic search support. Returns { model, dim, embeddings } or null when no model service
+   * (or no embedding model) is available; callers then fall back to keyword search.
+   */
+  async embedTexts(texts) {
+    return this._optional('embedTexts', [texts], (r) => r.embeddings.length === texts.length && r.embeddings.every((v) => v.length === r.dim));
+  }
+
+  /** LLM answer grounded in the given entries, or null (callers then build a plain summary). */
+  async answerFromPast(question, entries) {
+    return this._optional('answerFromPast', [question, entries]);
+  }
+
+  /** Model-only calls with no rule-based stand-in: null instead of a fallback result. */
+  async _optional(method, args, check = () => true) {
+    if (this.usingFallbackOnly || typeof this.adapter[method] !== 'function') return null;
+    try {
+      const parsed = RESULT_SCHEMAS[method].safeParse(unwrap(await this.adapter[method](...args)));
+      if (parsed.success && check(parsed.data)) return parsed.data;
+      logger.error('Model service returned an invalid result', { method, issue: parsed.error?.errors?.[0]?.message || 'shape mismatch' });
+    } catch (err) {
+      logger.warn('Model service call failed', { method, status: err.response?.status, error: err.message });
+    }
+    return null;
   }
 
   /**

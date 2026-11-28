@@ -5,6 +5,7 @@ import DashboardView from "./components/views/DashboardView";
 import JournalView from "./components/views/JournalView";
 import InsightsView from "./components/views/InsightsView";
 import CompanionView from "./components/views/CompanionView";
+import PastChatView from "./components/views/PastChatView";
 import ProfileView from "./components/views/ProfileView";
 import AuthPortal from "./components/AuthPortal";
 
@@ -197,6 +198,7 @@ function App() {
           {activeTab === "companion" && (
             <CompanionView currentUser={currentUser} />
           )}
+          {activeTab === "past" && <PastChatView />}
           {activeTab === "appointments" && (
             <PatientAppointmentsView
               onNotification={handleTriggerNotification}

@@ -47,6 +47,8 @@ object directly (an `{ success, data }` envelope is also accepted). Extra fields
 | `/api/analysis/safety` | `{ content, detected_emotions, biometrics\|null }` | `severity_flag` (`normal`\|`moderate`\|`high`), `red_zone_triggered` (bool), `crisis_language_detected` (bool) |
 | `/api/analysis/reflection` | `{ content, primary_emotion, sentiment_score, intent, extracted_themes[] }` | `prompt_text` (string); optional `prompt_type`, `cbt_technique_used` |
 | `/api/analysis/memories` | `{ content, primary_emotion }` | array of `{ text, type, score (0–1) }` |
+| `/api/analysis/embed` | `{ texts: string[] }` (≤ 64) | `model` (string), `dim` (int), `embeddings` (one `dim`-length array per text). Optional: without it, journal search uses keywords |
+| `/api/analysis/ask` | `{ question, entries: [{ id, date, text, emotion }] }` | `answer` (string); optional `cited_entry_ids[]`. Optional: without it, search returns a plain summary |
 
 | `/api/analysis/audio` | `multipart/form-data`, field `file` (webm/ogg/wav/mp3) | `transcript` (string), `detected_emotions` { `primary_state`, `confidence`, `sentiment_score` }; optional `decision`, `text_says`, `voice_says`, `voice_raw`, `voice_scores`, `fused_scores` |
 
@@ -64,6 +66,16 @@ text fusion once that model is installed). Run it with `model_service/start.ps1`
 - Voice has **no rule-based fallback**: without the model service these return
   `503 VOICE_ANALYSIS_UNAVAILABLE` (the message is shown to the user); a recording with no words returns
   `422 NO_SPEECH_DETECTED`. `MODEL_API_AUDIO_TIMEOUT_MS` (default 120000) sets the timeout.
+
+### Chat with your past (backend route)
+
+- `POST /api/journal-entries/ask` `{ question }` (strict body, rate-limited like analysis). Searches only the
+  caller's entries and returns `{ answer, answer_source: llm|summary, search_mode: semantic|keyword|none,
+  sources: [{ id, entry_date, excerpt, primary_emotion, relevance, cited }], entries_searched, time_window, support }`.
+- Entries are embedded when written or edited (in the background) and cached in `journal_embeddings`
+  (doc id = entry id, refreshed when the text or embedding model changes, deleted with the entry or account).
+  Entries without a vector are embedded on the next question. The question is PII-scrubbed and never stored;
+  crisis language in it adds a `support` message.
 
 ### Behaviour already built in
 

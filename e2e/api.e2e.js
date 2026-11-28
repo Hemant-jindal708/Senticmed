@@ -164,6 +164,18 @@ async function signUp(client, email) {
       expect((await other.del(`/journal-entries/${ids.shared}`)).status, 'delete').toBe(403);
       expect((await other.get('/journal-entries')).body.data.length, 'own list empty').toBe(0);
       expect((await other.get(`/patients/${patientUid}/journal-entries`)).status, 'doctor endpoint').toBe(403);
+      const otherAsk = await other.post('/journal-entries/ask', { question: 'When did a calm walk help?' });
+      expect(otherAsk.status, 'other ask').toBe(200);
+      expect(otherAsk.body.data.sources.length, 'searches only own entries').toBe(0);
+    });
+
+    await r.step('chat with your past: answers from the patient own entries, keyword mode without models', async () => {
+      const res = await patient.post('/journal-entries/ask', { question: 'When did a calm walk help me?' });
+      expect(res.status, 'status').toBe(200);
+      expect(res.body.data.search_mode, 'mode').toBe('keyword');
+      expect(res.body.data.sources[0] && res.body.data.sources[0].id, 'best match').toBe(ids.shared);
+      expect(JSON.stringify(res.body.data), 'no PII in sources').notToContain('asha@example.com');
+      expect((await patient.post('/journal-entries/ask', { question: 'hi', user_id: 'x' })).status, 'strict body').toBe(400);
     });
 
     await r.step('journal edit re-masks and re-analyses text in Firestore', async () => {
