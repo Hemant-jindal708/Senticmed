@@ -49,8 +49,10 @@ Some things are deliberately **not in git**, so a clone runs in one of three mod
 The trained models are **not in this repository**. Without them, the app runs, but the real AI
 (SoulScribe text emotion and the voice model) is missing. Do this once after cloning:
 
-1. **Download the zip** from: *[ADD DRIVE LINK]*
-2. **Extract** the zip. It contains these two files:
+1. **Open the model folder on Google Drive:**
+   https://drive.google.com/drive/folders/1nuWY6Zp5C8g2B4YFvhNmdc0KE-lBidN7?usp=sharing
+   and download its contents. "Download" on the folder gives you a zip; on a single file it gives the file itself.
+2. **Extract** the zip, if you downloaded one. You need these two files:
    - `model_weights_text_model.pt` (≈ 1.4 GB): SoulScribe V8 text emotion model
    - `wavlm_best_weights.pt` (≈ 1.3 GB): WavLM voice emotion model
 3. **Paste both files into the `Sentic Med AI_ML` folder** at the root of the project. Put the
