@@ -9,11 +9,26 @@ personal/*
 .env
 AGENTS.md
 
-# Model weights (too large for git; share via Drive / HF Hub / Git LFS)
+# Model weights and checkpoints (too large for git; share via Drive / HF Hub / Git LFS).
+# The small files the code needs to run stay in git: Sentic Med AI_ML/*.py, label_list.json,
+# thresholds.json and label_encoder_classes.npy.
 *.pt
 *.pth
 *.bin
 *.safetensors
+*.ckpt
+*.onnx
+*.h5
+*.keras
+*.gguf
+*.tflite
+*.pkl
+*.joblib
+*.zip
+# Downloaded model caches / local model folders
+model_service/models/
+model_service/hf_cache/
+.cache/
 model_service/tmp/
 # macOS model-service venv and start-all.sh logs
 model_service/.venv-mac/
