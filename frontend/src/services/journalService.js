@@ -131,7 +131,22 @@ export const fromApiEntry = (e) => {
     reflection: e.reflection_prompt?.user_response || "",
     reflectionPrompt: e.reflection_prompt?.prompt_text || "",
     severity: e.safety_flags?.severity_flag || null,
-    access: e.access || "owner"
+    access: e.access || "owner",
+    // SoulScribe pipeline
+    sessionId: e.session_id || null,
+    threadId: e.thread_id || null,
+    emotionLabels: Array.isArray(e.emotion_score?.labels) ? e.emotion_score.labels : [],
+    emotionScore: typeof e.emotion_score?.score === "number" ? e.emotion_score.score : null,
+    summary: e.summary?.text || "",
+    themes: e.summary?.themes || [],
+    soulReflection: e.soul_reflection?.message
+      ? {
+          message: e.soul_reflection.message,
+          source: e.soul_reflection.source || null,
+          model: e.soul_reflection.model || null,
+          related: Array.isArray(e.soul_reflection.related) ? e.soul_reflection.related : []
+        }
+      : null
   };
 };
 
@@ -220,14 +235,15 @@ export async function listJournalEntries() {
   return (data || []).map(fromApiEntry);
 }
 
-export async function addJournalEntry({ mood, text, privacy, tags, reflection }) {
-  if (!isRealFirebaseConfigured) return createJournalEntry({ mood, text, privacy, tags, reflection }).createdEntry;
+/** The mood is detected from the words (SoulScribe); the user can correct it afterwards with Edit. */
+export async function addJournalEntry({ text, privacy, tags, reflection, threadId }) {
+  if (!isRealFirebaseConfigured) return createJournalEntry({ text, privacy, tags, reflection }).createdEntry;
   const body = {
     content: text,
     visibility: privacy === "shared" ? "shared" : "private",
-    self_reported_emotion: mood,
     extracted_themes: (tags || []).map((t) => t.trim()).filter(Boolean).slice(0, 20)
   };
+  if (threadId) body.thread_id = threadId; // continue this conversation
   if (reflection && reflection.trim()) body.reflection_response = reflection.trim();
   const { data } = await api.post("/journal-entries", body);
   return fromApiEntry(data);
@@ -242,14 +258,15 @@ export const voiceJournalSupported = () =>
  * Voice entry: uploads the recording; the server transcribes it (Whisper), scores voice + text
  * emotion (WavLM + SoulScribe fusion), and saves the PII-scrubbed transcript. Audio is not stored.
  */
-export async function addVoiceJournalEntry({ audio, privacy, tags, reflection }) {
+export async function addVoiceJournalEntry({ audio, privacy, tags, reflection, threadId }) {
   if (!isRealFirebaseConfigured) {
     throw new Error("Voice journaling needs the live backend. Switch out of Sandbox mode to use it.");
   }
   const query = {
     visibility: privacy === "shared" ? "shared" : "private",
     tags: (tags || []).map((t) => t.trim().replace(/,/g, " ")).filter(Boolean).slice(0, 20).join(",") || undefined,
-    reflection_response: reflection && reflection.trim() ? reflection.trim() : undefined
+    reflection_response: reflection && reflection.trim() ? reflection.trim() : undefined,
+    thread_id: threadId || undefined
   };
   const { data } = await api.upload("/journal-entries/audio", audio, {
     query,

@@ -33,6 +33,34 @@ const config = {
     audioTimeoutMs: parseInt(process.env.MODEL_API_AUDIO_TIMEOUT_MS || '120000', 10),
     useMock: process.env.USE_MOCK_MODELS === 'true' || !process.env.MODEL_API_BASE_URL
   },
+  // RAG chatbot (AI Companion). Can run on another machine, e.g. http://172.17.134.80:8000
+  rag: {
+    baseUrl: (process.env.RAG_API_BASE_URL || '').replace(/\/$/, ''),
+    // Quick TCP check before each chat: an unreachable RAG fails in this time instead of ~10 s
+    connectTimeoutMs: parseInt(process.env.RAG_CONNECT_TIMEOUT_MS || '2500', 10),
+    // After a failed connection, skip the RAG (instant fallback) for this long before trying again
+    retryAfterMs: parseInt(process.env.RAG_RETRY_AFTER_MS || '30000', 10),
+    // Time allowed until the RAG sends its first chunk (retrieval + model warm-up)
+    firstByteTimeoutMs: parseInt(process.env.RAG_FIRST_BYTE_TIMEOUT_MS || '60000', 10),
+    // Upper bound for a whole streamed answer
+    totalTimeoutMs: parseInt(process.env.RAG_TOTAL_TIMEOUT_MS || '180000', 10)
+  },
+  // Journal summaries + reflective messages (SoulScribe pipeline). Gemini is fast (about 1-3 s);
+  // without a key, or when it fails, the local LLM in the model service is used instead.
+  gemini: {
+    apiKey: process.env.GEMINI_API_KEY || '',
+    model: process.env.GEMINI_MODEL || 'gemini-3.6-flash',
+    fallbackModel: process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.5-flash-lite',
+    summaryModel: process.env.GEMINI_SUMMARY_MODEL || 'gemini-3.5-flash-lite',
+    timeoutMs: parseInt(process.env.GEMINI_TIMEOUT_MS || '12000', 10)
+  },
+  // Red-zone escalation emails to trusted contacts (Gmail SMTP with an app password).
+  // Without credentials the email is logged, not sent; the care-team alert still goes out.
+  mail: {
+    gmailUser: process.env.GMAIL_USER || '',
+    gmailAppPassword: (process.env.GMAIL_APP_PASSWORD || '').replace(/\s+/g, ''),
+    fromName: process.env.MAIL_FROM_NAME || 'SentiMed Support'
+  },
   security: {
     // 32 random bytes, base64. Encrypts OAuth refresh tokens at rest (AES-256-GCM).
     tokenEncryptionKey: process.env.TOKEN_ENCRYPTION_KEY || ''

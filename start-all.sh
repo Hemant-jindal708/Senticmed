@@ -11,8 +11,16 @@ ROOT="$(cd "$(dirname "$0")" && pwd)"
 LOGS="$ROOT/logs"; mkdir -p "$LOGS"
 PIDS=()
 
+# Fresh clone: start from the example config (no secrets in it; Firebase credentials are added by hand)
+if [ ! -f "$ROOT/backend/.env" ] && [ -f "$ROOT/backend/.env.example" ]; then
+  cp "$ROOT/backend/.env.example" "$ROOT/backend/.env"
+  echo 'Created backend/.env from backend/.env.example (add Firebase credentials for Live mode; see README).'
+fi
+
 PORT=$(grep -E '^PORT=' "$ROOT/backend/.env" 2>/dev/null | tail -1 | cut -d= -f2); PORT=${PORT:-5000}
+# Model service venv: .venv-mac (macOS setup in model_service/README.md) or a plain .venv (Linux)
 VENV_PY="$ROOT/model_service/.venv-mac/bin/python"
+[ -x "$VENV_PY" ] || VENV_PY="$ROOT/model_service/.venv/bin/python"
 
 up() { curl -fs -m 3 "$1" >/dev/null 2>&1; }
 listening() { lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1; }
@@ -33,7 +41,7 @@ echo -e "\nSentiMed local stack\n"
 if up http://localhost:8000/health; then
   echo '[1/3] Model service already running on :8000'
 elif [ ! -x "$VENV_PY" ]; then
-  echo '[1/3] Model service SKIPPED: model_service/.venv-mac missing (see model_service/README.md). Text analysis uses built-in rules; voice is off.'
+  echo '[1/3] Model service SKIPPED: no model_service/.venv-mac or .venv (see model_service/README.md). Text analysis uses built-in rules; voice is off.'
 else
   echo '[1/3] Starting model service (first start downloads Whisper + text model; later starts ~10-60 s)'
   mkdir -p "$ROOT/model_service/tmp"

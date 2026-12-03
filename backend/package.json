@@ -14,7 +14,10 @@
     "auth:set-role": "node scripts/set-role.js",
     "auth:demo-accounts": "node scripts/create-demo-accounts.js",
     "smoke:live": "node scripts/live-smoke-test.js",
-    "db:reanalyze": "node scripts/reanalyze-entries.js"
+    "db:reanalyze": "node scripts/reanalyze-entries.js",
+    "demo:seed": "node scripts/demo-seed.js",
+    "demo:reset": "node scripts/demo-seed.js --reset",
+    "demo:remove": "node scripts/demo-seed.js --remove"
   },
   "keywords": [
     "sentience",
@@ -35,6 +38,7 @@
     "express-rate-limit": "^7.5.0",
     "firebase-admin": "^13.2.0",
     "helmet": "^8.0.0",
+    "nodemailer": "^6.10.1",
     "uuid": "^11.1.0",
     "zod": "^3.24.2"
   },

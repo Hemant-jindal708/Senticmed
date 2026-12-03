@@ -47,8 +47,10 @@ You are not a therapist and never diagnose. Reply with ONE JSON object and nothi
 - "cbt_technique": one of {CBT_TECHNIQUES}. Good day -> strength_amplification; loss or self-criticism ->
   self_compassion; overload -> problem_solving; harsh or catastrophic thoughts -> cognitive_reappraisal;
   low energy or withdrawal -> behavioral_activation; panic or racing thoughts -> grounding.
-- "memories": 0-2 lasting PATTERNS about the writer, third person starting with "The user", factual, never advice
-  or judgement, each {{"text", "type": one of {MEMORY_TYPES}, "score": 0.0-1.0 importance}}. [] for trivial entries.
+- "memories": 1-2 things worth remembering about the writer for future reflections: what stresses them (trigger),
+  what helps them (coping_pattern), important people (relationship), goals, or life events. Third person starting
+  with "The user", factual, never advice or judgement, each {{"text", "type": one of {MEMORY_TYPES},
+  "score": 0.0-1.0 importance}}. Use [] only when the entry says nothing about the writer's life or feelings.
 Use only what the entry says. Never put names, places, phone numbers or emails in memories."""
 
 FEW_SHOT_USER = 'Journal entry:\n"""\nI have my chemistry final on Friday and I keep thinking I will fail. Called my sister and did some breathing which helped a bit.\n"""\n(The emotion model detected: nervousness.)'
@@ -90,8 +92,26 @@ TECHNIQUE_FOR_INTENT = {
 }
 
 
+def _words(snake: str) -> str:
+    return snake.replace("_", " ").strip()
+
+
+def derived_memories(triggers: list[str], coping: list[str]) -> list[dict]:
+    """The small LLM often leaves "memories" empty even when it found triggers and coping steps.
+    Those fields are its own analysis of the entry, so they are turned into memories here."""
+    out = []
+    if coping:
+        steps = " and ".join(_words(c) for c in coping[:2])
+        out.append({"text": f"The user finds {steps} helpful.", "type": "coping_pattern", "score": 0.6})
+    if triggers:
+        out.append({"text": f"The user's difficult feelings are linked to {_words(triggers[0])}.", "type": "trigger", "score": 0.6})
+    return out
+
+
 def refine(result: dict, content: str) -> dict:
     lowered = content.lower()
+    if not result["memories"]:
+        result = {**result, "memories": derived_memories(result["triggers"], result["coping_attempts"])}
     if result["intent"] == "general_reflection":
         for intent, pattern in INTENT_CUES:
             if re.search(pattern, lowered):
@@ -114,8 +134,112 @@ question. Cite the entries you used like [1] or [2]. If the entries do not answe
 in one sentence. Never diagnose, never give medical advice, never invent events, people or dates."""
 
 
+# SoulScribe pipeline (used when Gemini is not configured or fails). Short outputs keep it fast.
+SUMMARY_MAX_NEW_TOKENS = 90
+SUMMARY_SYSTEM_PROMPT = """You summarise one private journal entry so similar entries can be found later.
+Reply with ONE JSON object and nothing else: {"summary": "...", "themes": ["...", "..."]}.
+summary: 1-2 sentences (max 40 words) on what the writer is going through, written about "the writer".
+No names, places, phone numbers or emails. themes: 2-4 short lowercase phrases naming life areas or
+inner struggles (e.g. "work deadlines", "self-doubt"), not bare emotion words."""
+
+COMPANION_MAX_NEW_TOKENS = 150
+COMPANION_SYSTEM_PROMPT = """You are SoulScribe, a warm journaling companion. You are not a therapist: never diagnose.
+Write the short message the writer reads after their journal entry, speaking to them as "you".
+- Reflect back the detected emotions in plain words and what they are about (the themes). Be specific to THIS entry.
+- If an earlier entry listed is clearly about the same situation, mention it in one short clause with its date.
+  Never invent details.
+- Do NOT give advice or tips. No cliches or proverbs ("every failure is a step to success", "you've got this",
+  "keep calm"), no pet names, no exclamation marks, no emojis, no lists.
+- 2-4 sentences. End with ONE gentle open question about their feelings or what matters to them."""
+
+# Worked example: small models copy the style of an example far better than they follow rules
+COMPANION_FEW_SHOT_USER = (
+    "Earlier entries with similar themes:\n"
+    "- 3 Nov 2026: The writer felt crushed by a project deadline and stayed up late. (felt: nervousness)\n"
+    'Current entry:\n"""\nMy manager added two more deadlines today. I barely slept and snapped at my roommate, '
+    'which I feel bad about.\n"""\n'
+    "Detected emotions: annoyance (negative), remorse (negative), nervousness (negative)\n"
+    "Themes: work deadlines, sleep, roommate conflict")
+COMPANION_FEW_SHOT_ASSISTANT = (
+    "It sounds like the pressure at work has been building, and with so little sleep it spilled over into that moment "
+    "with your roommate. The regret you feel shows how much that relationship matters to you, a lot like the deadline "
+    "crunch you wrote about on 3 Nov that left you stretched thin. What do you think you needed most in that moment?")
+
+
+# AI Companion chat when the RAG chatbot is offline: a conversation, not a journal-entry reflection,
+# so unlike COMPANION_SYSTEM_PROMPT it answers the question and may give everyday suggestions.
+CHAT_MAX_NEW_TOKENS = 180
+CHAT_MAX_HISTORY = 6
+# Worked examples: the small model follows the length and plain style of these far better than rules
+CHAT_FEW_SHOT = [
+    {"role": "user", "content": "Any tips for when I can't stop overthinking at night?"},
+    {"role": "assistant", "content": (
+        "That loop of thoughts at night can be really draining. One thing that helps many people is writing the "
+        "worries down before bed, so they feel parked for tomorrow. Slow breathing, with the out-breath longer than "
+        "the in-breath, can also settle the body. Which of those feels easier to try tonight?")},
+    {"role": "user", "content": "I argued with my brother today."},
+    {"role": "assistant", "content": (
+        "That sounds upsetting, especially with someone so close to you. Arguments with family often stay with us "
+        "for the rest of the day. What part of it is weighing on you most right now?")},
+]
+CHAT_SYSTEM_PROMPT = """You are SoulScribe, a warm wellbeing companion inside a private journaling app.
+You are not a therapist or a doctor: never diagnose and never talk about medicines or doses.
+- Reply directly to the person's latest message, speaking to them as "you", and stay consistent with the conversation so far.
+- If they ask for ideas or tips, give 2-3 short, practical, everyday suggestions in plain sentences.
+- If they ask about their past or their journal, use ONLY the journal entries listed below and mention their dates.
+  If none are listed or they do not answer it, say honestly that you cannot find that in their journal yet.
+- Never invent details about their life or situation that they did not tell you.
+- 2-5 sentences in one short paragraph. Plain text: no lists, no numbering, no bold, no headings.
+  No pet names, no emojis, no exclamation marks, no cliches ("you've got this", "it's completely normal").
+  You may end with one gentle question."""
+
+
 class LLMUnavailable(Exception):
     pass
+
+
+class PriorityLock:
+    """One generation at a time, but a user waiting on the screen (summary, reflection, ask) goes
+    before background work (intent/memories analysis): background callers wait while any
+    interactive caller is queued. A generation already running is never interrupted."""
+
+    def __init__(self):
+        self._cond = threading.Condition()
+        self._busy = False
+        self._waiting_interactive = 0
+
+    def _acquire(self, interactive: bool):
+        with self._cond:
+            if interactive:
+                self._waiting_interactive += 1
+            try:
+                while self._busy or (not interactive and self._waiting_interactive > 0):
+                    self._cond.wait()
+                self._busy = True
+            finally:
+                if interactive:
+                    self._waiting_interactive -= 1
+
+    def _release(self):
+        with self._cond:
+            self._busy = False
+            self._cond.notify_all()
+
+    class _Guard:
+        def __init__(self, lock, interactive):
+            self.lock, self.interactive = lock, interactive
+
+        def __enter__(self):
+            self.lock._acquire(self.interactive)
+
+        def __exit__(self, *exc):
+            self.lock._release()
+
+    def interactive(self):
+        return self._Guard(self, True)
+
+    def background(self):
+        return self._Guard(self, False)
 
 
 def _snake(s, max_len=60):
@@ -163,7 +287,9 @@ def validate(raw: dict) -> dict:
     """Normalises the model's JSON; raises ValueError if the essentials are missing or invalid."""
     intent = _snake(raw.get("intent", ""))
     if intent not in INTENTS:
-        raise ValueError(f"intent '{intent}' not allowed")
+        # an invented label: let the keyword cues in refine() pick the topic instead of failing
+        log.info("LLM intent '%s' not on the list; using keyword cues", intent)
+        intent = "general_reflection"
     prompt = str(raw.get("reflection_prompt", "")).strip().strip('"')
     if len(prompt) < 10 or "?" not in prompt:
         raise ValueError("reflection_prompt missing or not a question")
@@ -213,7 +339,7 @@ class LocalLLM:
         self.max_new_tokens = max_new_tokens
         self.tokenizer = AutoTokenizer.from_pretrained(model_id)
         self.model = AutoModelForCausalLM.from_pretrained(model_id, torch_dtype=dtype).to(device).eval()
-        self._lock = threading.Lock()          # one generation at a time (GPU memory, MPS stability)
+        self._lock = PriorityLock()            # one generation at a time (GPU memory, MPS stability)
         self._cache: OrderedDict[str, dict] = OrderedDict()
         self._cache_size = cache_size
         log.info("Local LLM loaded: %s on %s (%s)", model_id, device, dtype)
@@ -247,7 +373,7 @@ class LocalLLM:
             emo = f", feeling: {e['emotion']}" if e.get("emotion") else ""
             blocks.append(f"[{i}] ({e.get('date') or 'undated'}{emo})\n{str(e.get('text', ''))[:ASK_CHARS_PER_ENTRY]}")
         user = "Journal entries:\n\n" + "\n\n".join(blocks) + f"\n\nQuestion: {question}"
-        with self._lock:
+        with self._lock.interactive():
             text = self._chat([{"role": "system", "content": ASK_SYSTEM_PROMPT},
                                {"role": "user", "content": user}], ASK_MAX_NEW_TOKENS)
         text = text.strip().strip('"').strip()
@@ -258,11 +384,101 @@ class LocalLLM:
         text = re.sub(r"\[(\d{1,2})\]", lambda m: m.group(0) if 1 <= int(m.group(1)) <= n else "", text)
         return {"answer": text[:1500], "cited": cited}
 
+    def summarize(self, content: str, emotions: list[str]) -> dict:
+        """{summary, themes} for one entry; raises LLMUnavailable if unusable."""
+        user = (f'Journal entry:\n"""\n{content.strip()[:3000]}\n"""\n'
+                f'Detected emotions: {", ".join(emotions) or "unknown"}')
+        with self._lock.interactive():
+            text = self._chat([{"role": "system", "content": SUMMARY_SYSTEM_PROMPT},
+                               {"role": "user", "content": user}], SUMMARY_MAX_NEW_TOKENS)
+        try:
+            raw = _first_json_object(text)
+        except (ValueError, json.JSONDecodeError):
+            # small models sometimes answer in plain text: keep it as the summary
+            raw = {"summary": text, "themes": []}
+        summary = re.sub(r"\s+", " ", str(raw.get("summary", ""))).strip().strip('"')
+        if len(summary) < 10:
+            raise LLMUnavailable("summary too short")
+        themes = [str(t).strip().lower()[:40] for t in raw.get("themes", []) if isinstance(t, str) and t.strip()]
+        return {"summary": summary[:400], "themes": themes[:4]}
+
+    def companion(self, req: dict) -> str:
+        """Reflective message for one entry (SoulScribe pipeline); raises LLMUnavailable if unusable."""
+        parts = []
+        for h in req.get("history", [])[-2:]:
+            parts.append(f"Writer earlier: {h.get('text', '')}")
+            if h.get("reply"):
+                parts.append(f"You replied: {h['reply']}")
+        related = req.get("related", [])[:3]
+        if related:
+            parts.append("Earlier entries with similar themes:")
+            parts += [f"- {r.get('date')}: {r.get('summary')} (felt: {', '.join(r.get('emotions', []))})" for r in related]
+        emotions = ", ".join(f"{e['label']} ({e['polarity']})" for e in req.get("emotions", [])) or "unclear"
+        parts.append(f'Current entry:\n"""\n{req["content"][:3000]}\n"""')
+        parts.append(f"Detected emotions: {emotions}")
+        if req.get("summary"):
+            parts.append(f"Summary: {req['summary']}")
+        if req.get("themes"):
+            parts.append(f"Themes: {', '.join(req['themes'])}")
+        if req.get("crisis"):
+            parts.append("IMPORTANT: the writer may be unsafe. Gently but clearly encourage them to contact someone "
+                         "they trust, their care team or a crisis line now.")
+        with self._lock.interactive():
+            text = self._chat([{"role": "system", "content": COMPANION_SYSTEM_PROMPT},
+                               {"role": "user", "content": COMPANION_FEW_SHOT_USER},
+                               {"role": "assistant", "content": COMPANION_FEW_SHOT_ASSISTANT},
+                               {"role": "user", "content": "\n".join(parts)}], COMPANION_MAX_NEW_TOKENS)
+        text = re.sub(r"^\s*(soulscribe|assistant)\s*:\s*", "", text.strip(), flags=re.I).strip().strip('"')
+        if "?" in text:
+            text = text[: text.rfind("?") + 1]  # end on the question, drop any trailing fragment
+        if len(text) < 20:
+            raise LLMUnavailable("reflection too short")
+        return text[:1200]
+
+    def chat(self, req: dict) -> str:
+        """AI Companion reply to one chat message (used while the RAG chatbot is offline).
+
+        req: {message, history: [{role, content}] oldest first, related: [{date, summary, emotions}],
+              emotions: [{label, polarity}], crisis}. Raises LLMUnavailable if unusable."""
+        system = CHAT_SYSTEM_PROMPT
+        related = req.get("related", [])[:3]
+        if related:
+            system += "\n\nJournal entries that may relate to this message:\n" + "\n".join(
+                f"- {r.get('date') or 'an earlier day'}: {r.get('summary', '')}"
+                + (f" (felt: {', '.join(r.get('emotions', []))})" if r.get("emotions") else "")
+                for r in related)
+        else:
+            system += "\n\nNo journal entries relate to this message."
+        emotions = ", ".join(e["label"] for e in req.get("emotions", []))
+        if emotions:
+            system += f"\nThe person's latest message sounds like: {emotions}."
+        if req.get("crisis"):
+            system += ("\nIMPORTANT: the person may be unsafe. Gently but clearly encourage them to contact someone "
+                       "they trust, their care team or a crisis line now.")
+        messages = [{"role": "system", "content": system}, *CHAT_FEW_SHOT]
+        for h in req.get("history", [])[-CHAT_MAX_HISTORY:]:
+            if h.get("role") in ("user", "assistant") and str(h.get("content", "")).strip():
+                messages.append({"role": h["role"], "content": str(h["content"])[:1500]})
+        messages.append({"role": "user", "content": str(req["message"])[:3000]})
+        with self._lock.interactive():
+            text = self._chat(messages, CHAT_MAX_NEW_TOKENS)
+        text = re.sub(r"^\s*(soulscribe|assistant)\s*:\s*", "", text.strip(), flags=re.I).strip().strip('"')
+        # The chat shows plain text: drop markdown that slipped through and fold list items into sentences
+        text = re.sub(r"\*\*|__|^#+\s*", "", text, flags=re.M)
+        text = re.sub(r"^\s*(?:\d+[.)]|[-*•])\s+", "", text, flags=re.M)
+        text = re.sub(r"\s*\n\s*", " ", text).strip()
+        # A reply cut off by the token limit: end on the last full sentence
+        if text and text[-1] not in ".?!" and re.search(r"[.?!]", text):
+            text = text[: max(text.rfind(c) for c in ".?!") + 1]
+        if len(text) < 10:
+            raise LLMUnavailable("chat reply too short")
+        return text[:1500]
+
     def analyse(self, content: str, emotion_hint: str | None = None) -> dict:
         """Intent + reflection + memories for one text. Cached by text; raises LLMUnavailable."""
         content = content.strip()[:4000]
         key = hashlib.sha256(content.encode()).hexdigest()
-        with self._lock:
+        with self._lock.background():
             if key in self._cache:
                 self._cache.move_to_end(key)
                 return self._cache[key]

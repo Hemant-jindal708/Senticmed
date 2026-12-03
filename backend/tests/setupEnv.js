@@ -9,3 +9,8 @@ process.env.GOOGLE_FIT_CLIENT_SECRET = 'test-client-secret';
 process.env.GOOGLE_FIT_REDIRECT_URI = 'http://localhost:5000/api/google-fit/oauth/callback';
 process.env.TOKEN_ENCRYPTION_KEY = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=';
 process.env.FRONTEND_URL = 'http://localhost:5173';
+
+// Never call Gemini or send email from tests, even if the developer's .env has keys
+process.env.GEMINI_API_KEY = '';
+process.env.GMAIL_USER = '';
+process.env.GMAIL_APP_PASSWORD = '';

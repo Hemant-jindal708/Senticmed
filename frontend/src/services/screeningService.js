@@ -164,7 +164,8 @@ export const submitOnboarding = async (currentUser, data) => {
     emergency_contact: {
       name: data.emergencyContact.name,
       relation: data.emergencyContact.relation,
-      phone: data.emergencyContact.phone
+      phone: data.emergencyContact.phone,
+      ...(data.emergencyContact.email ? { email: data.emergencyContact.email } : {})
     },
     wellness_answers: data.wellnessAnswers,
     safety_answers: {

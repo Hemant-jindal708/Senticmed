@@ -25,7 +25,8 @@ async function createVoice(req, res, next) {
         visibility: q.visibility,
         self_reported_emotion: q.self_reported_emotion,
         reflection_response: q.reflection_response,
-        extracted_themes: q.tags
+        extracted_themes: q.tags,
+        thread_id: q.thread_id
       }
     );
     return success(res, entry, 201);

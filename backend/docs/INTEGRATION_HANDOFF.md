@@ -44,7 +44,7 @@ object directly (an `{ success, data }` envelope is also accepted). Extra fields
 | `GET /health` | — | any JSON (shown at `/api/health/model`) |
 | `/api/analysis/emotions` | `{ content, input_source: "text"\|"audio", vocal_prosody: {pitch_std, energy_level}\|null }` | `primary_state` (string), `confidence` (0–1), `sentiment_score` (−1…1); optional `all_28_states` (map label→score) |
 | `/api/analysis/intent` | `{ content }` | `intent` (string); optional `clarified_to`, `triggers[]`, `coping_attempts[]` |
-| `/api/analysis/safety` | `{ content, detected_emotions, biometrics\|null }` | `severity_flag` (`normal`\|`moderate`\|`high`), `red_zone_triggered` (bool), `crisis_language_detected` (bool) |
+| `/api/analysis/safety` | `{ content, detected_emotions, biometrics\|null }` | `severity_flag` (`normal`\|`moderate`\|`high`), `red_zone_triggered` (bool), `crisis_language_detected` (bool). **Not called at present:** the local model service has no safety route, so the backend uses its built-in crisis rules. To use a safety model, add the route and restore `HttpModelAdapter.analyzeSafety`. |
 | `/api/analysis/reflection` | `{ content, primary_emotion, sentiment_score, intent, extracted_themes[] }` | `prompt_text` (string); optional `prompt_type`, `cbt_technique_used` |
 | `/api/analysis/memories` | `{ content, primary_emotion }` | array of `{ text, type, score (0–1) }` |
 | `/api/analysis/embed` | `{ texts: string[] }` (≤ 64) | `model` (string), `dim` (int), `embeddings` (one `dim`-length array per text). Optional: without it, journal search uses keywords |

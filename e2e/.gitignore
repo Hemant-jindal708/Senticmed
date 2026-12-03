@@ -1,3 +1,4 @@
 node_modules/
 *.log
 artifacts/
+demo/voice-candidates/

@@ -25,7 +25,9 @@ import { useDraftState } from '../../hooks/useDraftState';
 import SentimentBar from '../SentimentBar';
 import VoiceRecorder from '../journal/VoiceRecorder';
 import EmotionBreakdown from '../journal/EmotionBreakdown';
+import SoulConversation, { EmotionScoreChips } from '../journal/SoulConversation';
 import { voiceJournalSupported, getModelStatus } from '../../services/journalService';
+import { getCurrentSession } from '../../services/soulService';
 
 const DECISION_TEXT = {
   agree: "Your voice and your words point to the same emotion.",
@@ -69,7 +71,6 @@ export default function JournalView({
   onNotification
 }) {
   // Composer fields survive navigating to other screens (in-memory only, cleared on sign-out)
-  const [mood, setMood] = useDraftState("journal.mood", "Calm");
   const [text, setText] = useDraftState("journal.text", "");
   const [privacy, setPrivacy] = useDraftState("journal.privacy", "shared"); // 'private' or 'shared'
   const [tagInput, setTagInput] = useState("");
@@ -82,6 +83,16 @@ export default function JournalView({
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
   const [editing, setEditing] = useState(null); // { id, text, reflection, mood }
   const [composeMode, setComposeMode] = useDraftState("journal.mode", "text"); // 'text' | 'voice'
+  // The conversation (thread) new entries continue; null -> the next entry starts a new thread.
+  // Cleared on sign-out with the other drafts, so every login starts fresh.
+  const [activeThreadId, setActiveThreadId] = useDraftState("journal.threadId", null);
+  const [pendingText, setPendingText] = useState("");
+  const activeTurns = activeThreadId
+    ? entries.filter((e) => e.threadId === activeThreadId).sort((a, b) => a.timestamp - b.timestamp)
+    : [];
+  const startNewThread = () => setActiveThreadId(null);
+  const [currentSessionId, setCurrentSessionId] = useState(null);
+  const fromEarlierSession = Boolean(currentSessionId && activeTurns.length && activeTurns[0].sessionId !== currentSessionId);
   const [modelStatus, setModelStatus] = useState(null);
   const canUseVoice = Boolean(onAddVoice) && voiceJournalSupported();
   const voiceMode = composeMode === "voice" && canUseVoice;
@@ -91,6 +102,7 @@ export default function JournalView({
   useEffect(() => {
     let cancelled = false;
     getModelStatus().then((s) => { if (!cancelled) setModelStatus(s); });
+    getCurrentSession().then((s) => { if (!cancelled && s) setCurrentSessionId(s.id); });
     return () => { cancelled = true; };
   }, []);
 
@@ -109,7 +121,10 @@ export default function JournalView({
     setSaving(true);
     const submitted = { tags, reflection: reflectionText };
     try {
-      const created = await onAddVoice({ audio, privacy, tags, reflection: reflectionText });
+      setPendingText("");
+      const created = await onAddVoice({ audio, privacy, tags, reflection: reflectionText, threadId: activeThreadId });
+      if (created.threadId) setActiveThreadId(created.threadId);
+      if (created.sessionId) setCurrentSessionId(created.sessionId);
       onNotification(
         "Voice Entry Saved",
         `Transcribed and saved (${created.privacy === "shared" ? "shared with your consented doctors" : "private"}). Detected emotion: ${cap(created.detectedEmotion) || created.mood}.`
@@ -178,7 +193,10 @@ export default function JournalView({
     setSaving(true);
     const submitted = { text, tags, reflection: reflectionText };
     try {
-      const created = await onAdd({ mood, text, privacy, tags, reflection: reflectionText });
+      setPendingText(text);
+      const created = await onAdd({ text, privacy, tags, reflection: reflectionText, threadId: activeThreadId });
+      if (created.threadId) setActiveThreadId(created.threadId);
+      if (created.sessionId) setCurrentSessionId(created.sessionId);
       onNotification(
         "Journal Saved",
         `Entry saved (${created.privacy === "shared" ? "Shared with your consented doctors" : "Private"}).`
@@ -192,6 +210,7 @@ export default function JournalView({
       onNotification("Save Failed", describeError(err));
     } finally {
       setSaving(false);
+      setPendingText("");
     }
   };
 
@@ -251,8 +270,15 @@ export default function JournalView({
         <div className="card" style={{ display: "flex", flexDirection: "column", gap: 20 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <PenSquare size={18} color="var(--color-primary-dark)" />
-            <h2 style={{ fontSize: 16, fontWeight: 700 }}>New Entry</h2>
+            <h2 style={{ fontSize: 16, fontWeight: 700 }}>{activeTurns.length ? "Continue the Conversation" : "New Entry"}</h2>
           </div>
+
+          <SoulConversation turns={activeTurns} pendingText={pendingText} saving={saving} onNewThread={startNewThread} />
+          {fromEarlierSession && !saving && (
+            <div style={{ fontSize: 11, color: "var(--color-text-muted)", marginTop: -10 }}>
+              This conversation is from an earlier session. Writing now starts a new thread in your current session.
+            </div>
+          )}
 
           {/* Entry mode: type or speak */}
           <div>
@@ -332,49 +358,6 @@ export default function JournalView({
               </div>
             </div>
           ) : (<>
-          {/* Mood Selector */}
-          <div>
-            <label style={{ fontSize: 12, fontWeight: 700, color: "var(--color-text-muted)", display: "block", marginBottom: 8 }}>
-              SELECT CURRENT MOOD
-            </label>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(80px, 1fr))", gap: 8 }}>
-              {MOOD_DEFINITIONS.map((m) => {
-                const isSelected = mood === m.label;
-                return (
-                  <button
-                    key={m.label}
-                    type="button"
-                    onClick={() => setMood(m.label)}
-                    style={{
-                      padding: "10px 6px",
-                      borderRadius: "var(--radius-sm)",
-                      border: isSelected ? `2px solid ${m.color}` : "1px solid var(--color-border)",
-                      background: isSelected ? m.bg : "var(--color-surface)",
-                      display: "flex",
-                      flexDirection: "column",
-                      alignItems: "center",
-                      gap: 6,
-                      cursor: "pointer",
-                      transition: "all 0.15s"
-                    }}
-                  >
-                    <span
-                      style={{
-                        width: 12,
-                        height: 12,
-                        borderRadius: "50%",
-                        backgroundColor: m.color
-                      }}
-                    />
-                    <span style={{ fontSize: 12, fontWeight: 700, color: isSelected ? m.color : "var(--color-text)" }}>
-                      {m.label}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
           {/* Text Area */}
           <div>
             <label style={{ fontSize: 12, fontWeight: 700, color: "var(--color-text-muted)", display: "block", marginBottom: 6 }}>
@@ -383,7 +366,9 @@ export default function JournalView({
             <textarea
               className="input-field"
               rows={5}
-              placeholder="What is on your mind today? Describe your feelings, environment, or triggers..."
+              placeholder={activeTurns.length
+                ? "Reply to SoulScribe, or keep writing about what's on your mind..."
+                : "What is on your mind today? Describe your feelings, environment, or triggers..."}
               value={text}
               onChange={(e) => setText(e.target.value)}
               maxLength={2000}
@@ -402,7 +387,7 @@ export default function JournalView({
               <span>CBT Reframing Prompt</span>
             </div>
             <p style={{ fontSize: 12, color: "var(--color-text-muted)", marginBottom: 8 }}>
-              {MOOD_DEFINITIONS.find(m => m.label === mood)?.cbt}
+              What is one thought behind how you feel right now, and is there a kinder or more balanced way to look at it?
             </p>
             <input
               type="text"
@@ -457,7 +442,7 @@ export default function JournalView({
               disabled={saving}
             >
               {saving ? <Loader2 size={16} className="spin-anim" /> : <CheckCircle2 size={16} />}
-              <span>{saving ? "Saving..." : "Save Entry"}</span>
+              <span>{saving ? "Reflecting..." : activeTurns.length ? "Reply" : "Reflect with SoulScribe"}</span>
             </button>
           </div>
           )}
@@ -666,6 +651,30 @@ export default function JournalView({
                       <Sparkles size={12} style={{ flexShrink: 0, marginTop: 2 }} />
                       <span><strong>CBT prompt:</strong> {item.reflectionPrompt}</span>
                     </div>
+                  )}
+
+                  {item.emotionLabels?.length > 0 && (
+                    <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                      <span style={{ fontSize: 11, color: "var(--color-text-muted)", fontWeight: 600 }}>Emotion score (+1 positive, −1 negative, 0 neutral)</span>
+                      <EmotionScoreChips labels={item.emotionLabels} score={item.emotionScore} compact />
+                    </div>
+                  )}
+
+                  {item.summary && (
+                    <div style={{ fontSize: 11, color: "var(--color-text-muted)" }}>
+                      <strong>Summary:</strong> {item.summary}
+                    </div>
+                  )}
+
+                  {item.soulReflection && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveThreadId(item.threadId)}
+                      title="Open this conversation above to read it or continue it"
+                      style={{ textAlign: "left", background: "var(--color-primary-soft)", border: "1px solid #CBE7DC", borderRadius: 6, padding: 8, fontSize: 11, lineHeight: 1.5, color: "var(--color-text)", cursor: "pointer", fontFamily: "inherit" }}
+                    >
+                      <strong style={{ color: "var(--color-primary-dark)" }}>SoulScribe:</strong> {item.soulReflection.message}
+                    </button>
                   )}
 
                   <SentimentBar value={item.sentiment} label="Multimodal Score" />

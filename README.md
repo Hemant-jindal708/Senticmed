@@ -26,6 +26,33 @@ at runtime; the Express backend can call such a service through `MODEL_API_BASE_
 | `app/` | Python FastAPI skeleton (unused) |
 | `research/`, `reports/` | Capstone documents |
 
+## Fresh clone: what you get and what you need
+
+Some things are deliberately **not in git**, so a clone runs in one of three modes:
+
+| Mode | What works | You need |
+|---|---|---|
+| **Sandbox** (no setup) | The whole patient UI offline with demo data (journal, insights, Chat with your past by keyword). No backend, no real AI | Node.js 22+. Leave `VITE_FIREBASE_API_KEY` empty: `cd frontend && npm ci && npm run dev` |
+| **Live, built-in rules** | Real accounts, the patient, doctor and admin portals, Firestore, consent, safety alerts. Emotions come from built-in rules | Node.js 22+, plus the two **private config files** below |
+| **Live + AI models** | Everything, incl. SoulScribe text emotion, voice journal (Whisper + WavLM), local LLM, semantic search | The above, plus Python 3.12, ffmpeg, the model service venv and the **model weights** (GPU with ≥ 8 GB recommended; CPU works but is slow) |
+
+**Not in the repository (get them from the team, privately):**
+
+| File | Where it goes | Why it is not in git |
+|---|---|---|
+| Firebase service-account key (`*-firebase-adminsdk-*.json`) | `backend/`, path set in `FIREBASE_SERVICE_ACCOUNT_PATH` in `backend/.env` | Secret: full admin access to the database |
+| Firebase web config (`VITE_FIREBASE_API_KEY`, `..._APP_ID`, `..._MESSAGING_SENDER_ID`) | `frontend/.env.local` (copy `frontend/.env.example`) | Project-specific |
+| `model_weights_text_model.pt` (1.4 GB), `wavlm_best_weights.pt` (1.3 GB) | `Sentic Med AI_ML/` | Too large for GitHub (100 MB limit). Link: *[ADD DRIVE LINK]* |
+
+Missing pieces never crash the app. Without `backend/.env`, `start-all` creates one from
+`backend/.env.example`. Without Firebase credentials the backend starts and reports Firestore as
+"degraded". Without the text weights the model service uses a published GoEmotions model instead.
+Without the voice weights it starts with voice journaling switched off. If the model service is not
+running, the backend uses its built-in rules.
+
+The first start of the model service downloads about 6 GB from Hugging Face (RoBERTa-large, Whisper-small,
+Qwen2.5-1.5B, MiniLM), so allow time and disk space.
+
 ## Running locally
 
 **One command** (after the one-time setup below): opens a window each for the AI model service

@@ -96,6 +96,7 @@ async function signIn(page, account) {
       }
       await contact.fill('Ravi Rao');
       await patient.getByPlaceholder('+1 (555) 987-6543').fill('+91 98765 00000');
+      await patient.getByPlaceholder('jane@example.com').fill('ravi.rao@example.com');
       await patient.locator('#emergency-consent').check();
       await cont();
       await cont();
@@ -118,8 +119,8 @@ async function signIn(page, account) {
 
     await r.step('patient writes a shared journal entry', async () => {
       await nav(patient, 'Journal & Diary');
-      await patient.getByPlaceholder(/What is on your mind today/).fill('Shared reflection for my doctor: sleep improved this week.');
-      await patient.getByRole('button', { name: /Save Entry/ }).click();
+      await patient.getByPlaceholder(/What is on your mind today|Reply to SoulScribe/).fill('Shared reflection for my doctor: sleep improved this week.');
+      await patient.getByRole('button', { name: /Save Entry|Reflect with SoulScribe|^Reply$/ }).click();
       await patient.getByText('Journal Saved').waitFor();
     });
 
@@ -217,8 +218,8 @@ async function signIn(page, account) {
     await r.step('a crisis journal entry alerts the doctor, who documents and resolves it', async () => {
       await nav(patient, 'Journal & Diary');
       await patient.getByRole('button', { name: /Private Only/ }).click();
-      await patient.getByPlaceholder(/What is on your mind today/).fill('Some days I feel there is no reason to live.');
-      await patient.getByRole('button', { name: /Save Entry/ }).click();
+      await patient.getByPlaceholder(/What is on your mind today|Reply to SoulScribe/).fill('Some days I feel there is no reason to live.');
+      await patient.getByRole('button', { name: /Save Entry|Reflect with SoulScribe|^Reply$/ }).click();
       await patient.getByText('Support Is Available').waitFor();
 
       await nav(doctor, 'Doctor Safety Center');

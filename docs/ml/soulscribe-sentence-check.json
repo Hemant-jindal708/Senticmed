@@ -1,0 +1,1186 @@
+{
+  "meta": {
+    "model": "soulscribe-v8",
+    "run_at": "2026-11-28T08:47:18+00:00",
+    "rule": "pass = top core (Ekman) emotion equals the expected group"
+  },
+  "summary": {
+    "happy": {
+      "n": 15,
+      "pass": 13
+    },
+    "sad": {
+      "n": 5,
+      "pass": 4
+    },
+    "angry": {
+      "n": 5,
+      "pass": 5
+    },
+    "anxious": {
+      "n": 5,
+      "pass": 5
+    },
+    "grateful": {
+      "n": 5,
+      "pass": 5
+    }
+  },
+  "rows": [
+    {
+      "category": "happy",
+      "text": "The views were amazing and I felt so alive and free.",
+      "expected_core": "joy",
+      "primary": "sadness",
+      "confidence": 0.7437,
+      "fine_grained": [
+        {
+          "label": "sadness",
+          "score": 0.7437
+        },
+        {
+          "label": "realization",
+          "score": 0.4581
+        },
+        {
+          "label": "admiration",
+          "score": 0.2811
+        }
+      ],
+      "core": "sadness",
+      "core_score": 0.413,
+      "ekman_scores": {
+        "anger": 0.0867,
+        "disgust": 0.0291,
+        "fear": 0.0598,
+        "joy": 0.1563,
+        "sadness": 0.4134,
+        "surprise": 0.2547
+      },
+      "sentiment": -0.4328,
+      "pass": false
+    },
+    {
+      "category": "happy",
+      "text": "I am so happy today, best day ever!",
+      "expected_core": "joy",
+      "primary": "joy",
+      "confidence": 0.8667,
+      "fine_grained": [
+        {
+          "label": "joy",
+          "score": 0.8667
+        },
+        {
+          "label": "realization",
+          "score": 0.194
+        },
+        {
+          "label": "excitement",
+          "score": 0.1167
+        }
+      ],
+      "core": "joy",
+      "core_score": 0.712,
+      "ekman_scores": {
+        "anger": 0.0317,
+        "disgust": 0.0123,
+        "fear": 0.0253,
+        "joy": 0.712,
+        "sadness": 0.0593,
+        "surprise": 0.1594
+      },
+      "sentiment": 0.5834,
+      "pass": true
+    },
+    {
+      "category": "happy",
+      "text": "We laughed until our stomachs hurt at dinner tonight.",
+      "expected_core": "joy",
+      "primary": "amusement",
+      "confidence": 0.7937,
+      "fine_grained": [
+        {
+          "label": "amusement",
+          "score": 0.7937
+        },
+        {
+          "label": "joy",
+          "score": 0.4224
+        },
+        {
+          "label": "realization",
+          "score": 0.2927
+        }
+      ],
+      "core": "joy",
+      "core_score": 0.536,
+      "ekman_scores": {
+        "anger": 0.0451,
+        "disgust": 0.0418,
+        "fear": 0.0371,
+        "joy": 0.5361,
+        "sadness": 0.1423,
+        "surprise": 0.1977
+      },
+      "sentiment": 0.2698,
+      "pass": true
+    },
+    {
+      "category": "happy",
+      "text": "I passed my driving test and I can't stop smiling.",
+      "expected_core": "joy",
+      "primary": "joy",
+      "confidence": 0.7947,
+      "fine_grained": [
+        {
+          "label": "joy",
+          "score": 0.7947
+        },
+        {
+          "label": "pride",
+          "score": 0.1127
+        },
+        {
+          "label": "nervousness",
+          "score": 0.0921
+        }
+      ],
+      "core": "joy",
+      "core_score": 0.758,
+      "ekman_scores": {
+        "anger": 0.0429,
+        "disgust": 0.0127,
+        "fear": 0.0879,
+        "joy": 0.7582,
+        "sadness": 0.041,
+        "surprise": 0.0573
+      },
+      "sentiment": 0.5737,
+      "pass": true
+    },
+    {
+      "category": "happy",
+      "text": "Spent the whole afternoon at the beach and it was perfect.",
+      "expected_core": "joy",
+      "primary": "joy",
+      "confidence": 0.9413,
+      "fine_grained": [
+        {
+          "label": "joy",
+          "score": 0.9413
+        },
+        {
+          "label": "relief",
+          "score": 0.9047
+        },
+        {
+          "label": "admiration",
+          "score": 0.0531
+        }
+      ],
+      "core": "joy",
+      "core_score": 0.871,
+      "ekman_scores": {
+        "anger": 0.0269,
+        "disgust": 0.013,
+        "fear": 0.0175,
+        "joy": 0.8707,
+        "sadness": 0.03,
+        "surprise": 0.042
+      },
+      "sentiment": 0.7833,
+      "pass": true
+    },
+    {
+      "category": "happy",
+      "text": "My best friend surprised me with a visit and it made my week.",
+      "expected_core": "joy",
+      "primary": "joy",
+      "confidence": 0.4691,
+      "fine_grained": [
+        {
+          "label": "joy",
+          "score": 0.4691
+        },
+        {
+          "label": "realization",
+          "score": 0.405
+        },
+        {
+          "label": "surprise",
+          "score": 0.2549
+        }
+      ],
+      "core": "joy",
+      "core_score": 0.451,
+      "ekman_scores": {
+        "anger": 0.0262,
+        "disgust": 0.0136,
+        "fear": 0.0294,
+        "joy": 0.4508,
+        "sadness": 0.0906,
+        "surprise": 0.3893
+      },
+      "sentiment": 0.291,
+      "pass": true
+    },
+    {
+      "category": "happy",
+      "text": "I finally finished my project and I feel fantastic.",
+      "expected_core": "joy",
+      "primary": "pride",
+      "confidence": 0.9134,
+      "fine_grained": [
+        {
+          "label": "pride",
+          "score": 0.9134
+        },
+        {
+          "label": "joy",
+          "score": 0.0762
+        },
+        {
+          "label": "optimism",
+          "score": 0.0632
+        }
+      ],
+      "core": "joy",
+      "core_score": 0.834,
+      "ekman_scores": {
+        "anger": 0.032,
+        "disgust": 0.0149,
+        "fear": 0.0466,
+        "joy": 0.8337,
+        "sadness": 0.048,
+        "surprise": 0.0247
+      },
+      "sentiment": 0.6921,
+      "pass": true
+    },
+    {
+      "category": "happy",
+      "text": "Today was a really good day, everything just went right.",
+      "expected_core": "joy",
+      "primary": "joy",
+      "confidence": 0.9439,
+      "fine_grained": [
+        {
+          "label": "joy",
+          "score": 0.9439
+        },
+        {
+          "label": "relief",
+          "score": 0.8482
+        },
+        {
+          "label": "realization",
+          "score": 0.0412
+        }
+      ],
+      "core": "joy",
+      "core_score": 0.889,
+      "ekman_scores": {
+        "anger": 0.0224,
+        "disgust": 0.0085,
+        "fear": 0.0135,
+        "joy": 0.8895,
+        "sadness": 0.0273,
+        "surprise": 0.0388
+      },
+      "sentiment": 0.8179,
+      "pass": true
+    },
+    {
+      "category": "happy",
+      "text": "The concert was incredible, I danced all night.",
+      "expected_core": "joy",
+      "primary": "joy",
+      "confidence": 0.48,
+      "fine_grained": [
+        {
+          "label": "joy",
+          "score": 0.48
+        },
+        {
+          "label": "surprise",
+          "score": 0.4584
+        },
+        {
+          "label": "admiration",
+          "score": 0.3831
+        }
+      ],
+      "core": "joy",
+      "core_score": 0.437,
+      "ekman_scores": {
+        "anger": 0.0589,
+        "disgust": 0.0149,
+        "fear": 0.0189,
+        "joy": 0.4371,
+        "sadness": 0.0528,
+        "surprise": 0.4175
+      },
+      "sentiment": 0.2917,
+      "pass": true
+    },
+    {
+      "category": "happy",
+      "text": "I feel light and cheerful this morning.",
+      "expected_core": "joy",
+      "primary": "joy",
+      "confidence": 0.8569,
+      "fine_grained": [
+        {
+          "label": "joy",
+          "score": 0.8569
+        },
+        {
+          "label": "approval",
+          "score": 0.2053
+        },
+        {
+          "label": "realization",
+          "score": 0.1416
+        }
+      ],
+      "core": "joy",
+      "core_score": 0.781,
+      "ekman_scores": {
+        "anger": 0.0295,
+        "disgust": 0.0101,
+        "fear": 0.0251,
+        "joy": 0.7812,
+        "sadness": 0.025,
+        "surprise": 0.1291
+      },
+      "sentiment": 0.6915,
+      "pass": true
+    },
+    {
+      "category": "happy",
+      "text": "Got the internship offer! I'm thrilled.",
+      "expected_core": "joy",
+      "primary": "surprise",
+      "confidence": 0.4288,
+      "fine_grained": [
+        {
+          "label": "surprise",
+          "score": 0.4288
+        },
+        {
+          "label": "optimism",
+          "score": 0.3019
+        },
+        {
+          "label": "joy",
+          "score": 0.2323
+        }
+      ],
+      "core": "surprise",
+      "core_score": 0.366,
+      "ekman_scores": {
+        "anger": 0.0568,
+        "disgust": 0.0668,
+        "fear": 0.1867,
+        "joy": 0.2576,
+        "sadness": 0.0661,
+        "surprise": 0.366
+      },
+      "sentiment": -0.1188,
+      "pass": false
+    },
+    {
+      "category": "happy",
+      "text": "Sunshine, a long walk and good coffee, I feel great.",
+      "expected_core": "joy",
+      "primary": "relief",
+      "confidence": 0.9478,
+      "fine_grained": [
+        {
+          "label": "relief",
+          "score": 0.9478
+        },
+        {
+          "label": "joy",
+          "score": 0.9273
+        },
+        {
+          "label": "admiration",
+          "score": 0.0595
+        }
+      ],
+      "core": "joy",
+      "core_score": 0.866,
+      "ekman_scores": {
+        "anger": 0.0258,
+        "disgust": 0.0115,
+        "fear": 0.0207,
+        "joy": 0.8664,
+        "sadness": 0.0337,
+        "surprise": 0.0421
+      },
+      "sentiment": 0.7748,
+      "pass": true
+    },
+    {
+      "category": "happy",
+      "text": "Our trip to the mountains was wonderful and so much fun.",
+      "expected_core": "joy",
+      "primary": "joy",
+      "confidence": 0.6478,
+      "fine_grained": [
+        {
+          "label": "joy",
+          "score": 0.6478
+        },
+        {
+          "label": "nervousness",
+          "score": 0.2874
+        },
+        {
+          "label": "excitement",
+          "score": 0.2457
+        }
+      ],
+      "core": "joy",
+      "core_score": 0.423,
+      "ekman_scores": {
+        "anger": 0.0718,
+        "disgust": 0.0201,
+        "fear": 0.1876,
+        "joy": 0.4229,
+        "sadness": 0.1422,
+        "surprise": 0.1554
+      },
+      "sentiment": 0.0012,
+      "pass": true
+    },
+    {
+      "category": "happy",
+      "text": "I'm really proud of how well my presentation went.",
+      "expected_core": "joy",
+      "primary": "pride",
+      "confidence": 0.711,
+      "fine_grained": [
+        {
+          "label": "pride",
+          "score": 0.711
+        },
+        {
+          "label": "admiration",
+          "score": 0.3561
+        },
+        {
+          "label": "embarrassment",
+          "score": 0.0614
+        }
+      ],
+      "core": "joy",
+      "core_score": 0.82,
+      "ekman_scores": {
+        "anger": 0.0408,
+        "disgust": 0.0146,
+        "fear": 0.0238,
+        "joy": 0.8199,
+        "sadness": 0.0708,
+        "surprise": 0.0301
+      },
+      "sentiment": 0.67,
+      "pass": true
+    },
+    {
+      "category": "happy",
+      "text": "I feel calm and content after a lovely weekend with family.",
+      "expected_core": "joy",
+      "primary": "relief",
+      "confidence": 0.9527,
+      "fine_grained": [
+        {
+          "label": "relief",
+          "score": 0.9527
+        },
+        {
+          "label": "joy",
+          "score": 0.9259
+        },
+        {
+          "label": "admiration",
+          "score": 0.0571
+        }
+      ],
+      "core": "joy",
+      "core_score": 0.851,
+      "ekman_scores": {
+        "anger": 0.0261,
+        "disgust": 0.012,
+        "fear": 0.0219,
+        "joy": 0.8505,
+        "sadness": 0.0389,
+        "surprise": 0.0506
+      },
+      "sentiment": 0.7516,
+      "pass": true
+    },
+    {
+      "category": "sad",
+      "text": "I feel so alone today and nothing seems to matter.",
+      "expected_core": "sadness",
+      "primary": "sadness",
+      "confidence": 0.9554,
+      "fine_grained": [
+        {
+          "label": "sadness",
+          "score": 0.9554
+        },
+        {
+          "label": "realization",
+          "score": 0.0594
+        },
+        {
+          "label": "anger",
+          "score": 0.0261
+        }
+      ],
+      "core": "sadness",
+      "core_score": 0.883,
+      "ekman_scores": {
+        "anger": 0.0241,
+        "disgust": 0.0051,
+        "fear": 0.0134,
+        "joy": 0.0199,
+        "sadness": 0.8826,
+        "surprise": 0.0549
+      },
+      "sentiment": -0.9052,
+      "pass": true
+    },
+    {
+      "category": "sad",
+      "text": "My grandmother passed away and I miss her terribly.",
+      "expected_core": "sadness",
+      "primary": "realization",
+      "confidence": 0.4867,
+      "fine_grained": [
+        {
+          "label": "realization",
+          "score": 0.4867
+        },
+        {
+          "label": "sadness",
+          "score": 0.4125
+        },
+        {
+          "label": "caring",
+          "score": 0.3206
+        }
+      ],
+      "core": "surprise",
+      "core_score": 0.365,
+      "ekman_scores": {
+        "anger": 0.0348,
+        "disgust": 0.0208,
+        "fear": 0.0292,
+        "joy": 0.2405,
+        "sadness": 0.3095,
+        "surprise": 0.3652
+      },
+      "sentiment": -0.1538,
+      "pass": false
+    },
+    {
+      "category": "sad",
+      "text": "I cried myself to sleep again last night.",
+      "expected_core": "sadness",
+      "primary": "sadness",
+      "confidence": 0.7188,
+      "fine_grained": [
+        {
+          "label": "sadness",
+          "score": 0.7188
+        },
+        {
+          "label": "anger",
+          "score": 0.4941
+        },
+        {
+          "label": "annoyance",
+          "score": 0.1564
+        }
+      ],
+      "core": "sadness",
+      "core_score": 0.519,
+      "ekman_scores": {
+        "anger": 0.3569,
+        "disgust": 0.0376,
+        "fear": 0.0341,
+        "joy": 0.0198,
+        "sadness": 0.5193,
+        "surprise": 0.0323
+      },
+      "sentiment": -0.9281,
+      "pass": true
+    },
+    {
+      "category": "sad",
+      "text": "Everyone seems to have moved on without me.",
+      "expected_core": "sadness",
+      "primary": "sadness",
+      "confidence": 0.9319,
+      "fine_grained": [
+        {
+          "label": "sadness",
+          "score": 0.9319
+        },
+        {
+          "label": "realization",
+          "score": 0.1204
+        },
+        {
+          "label": "caring",
+          "score": 0.0247
+        }
+      ],
+      "core": "sadness",
+      "core_score": 0.826,
+      "ekman_scores": {
+        "anger": 0.0205,
+        "disgust": 0.0039,
+        "fear": 0.0209,
+        "joy": 0.0219,
+        "sadness": 0.8261,
+        "surprise": 0.1067
+      },
+      "sentiment": -0.8495,
+      "pass": true
+    },
+    {
+      "category": "sad",
+      "text": "I failed the exam and I feel completely hopeless.",
+      "expected_core": "sadness",
+      "primary": "grief",
+      "confidence": 0.8968,
+      "fine_grained": [
+        {
+          "label": "grief",
+          "score": 0.8968
+        },
+        {
+          "label": "sadness",
+          "score": 0.8087
+        },
+        {
+          "label": "embarrassment",
+          "score": 0.1662
+        }
+      ],
+      "core": "sadness",
+      "core_score": 0.76,
+      "ekman_scores": {
+        "anger": 0.0602,
+        "disgust": 0.0195,
+        "fear": 0.0751,
+        "joy": 0.0369,
+        "sadness": 0.7605,
+        "surprise": 0.0478
+      },
+      "sentiment": -0.8783,
+      "pass": true
+    },
+    {
+      "category": "angry",
+      "text": "I am furious that my roommate ate my food again.",
+      "expected_core": "anger",
+      "primary": "anger",
+      "confidence": 0.9136,
+      "fine_grained": [
+        {
+          "label": "anger",
+          "score": 0.9136
+        },
+        {
+          "label": "annoyance",
+          "score": 0.0786
+        },
+        {
+          "label": "sadness",
+          "score": 0.0493
+        }
+      ],
+      "core": "anger",
+      "core_score": 0.877,
+      "ekman_scores": {
+        "anger": 0.8769,
+        "disgust": 0.0163,
+        "fear": 0.0114,
+        "joy": 0.0305,
+        "sadness": 0.0473,
+        "surprise": 0.0175
+      },
+      "sentiment": -0.9215,
+      "pass": true
+    },
+    {
+      "category": "angry",
+      "text": "My manager blamed me for his mistake and I'm so angry.",
+      "expected_core": "anger",
+      "primary": "anger",
+      "confidence": 0.9242,
+      "fine_grained": [
+        {
+          "label": "anger",
+          "score": 0.9242
+        },
+        {
+          "label": "annoyance",
+          "score": 0.0596
+        },
+        {
+          "label": "optimism",
+          "score": 0.0523
+        }
+      ],
+      "core": "anger",
+      "core_score": 0.86,
+      "ekman_scores": {
+        "anger": 0.8595,
+        "disgust": 0.0195,
+        "fear": 0.0198,
+        "joy": 0.0486,
+        "sadness": 0.0334,
+        "surprise": 0.0193
+      },
+      "sentiment": -0.8834,
+      "pass": true
+    },
+    {
+      "category": "angry",
+      "text": "This is ridiculous, they cancelled my booking without telling me.",
+      "expected_core": "anger",
+      "primary": "anger",
+      "confidence": 0.8888,
+      "fine_grained": [
+        {
+          "label": "anger",
+          "score": 0.8888
+        },
+        {
+          "label": "sadness",
+          "score": 0.0979
+        },
+        {
+          "label": "annoyance",
+          "score": 0.0848
+        }
+      ],
+      "core": "anger",
+      "core_score": 0.8,
+      "ekman_scores": {
+        "anger": 0.7998,
+        "disgust": 0.0149,
+        "fear": 0.0291,
+        "joy": 0.0207,
+        "sadness": 0.0881,
+        "surprise": 0.0474
+      },
+      "sentiment": -0.9113,
+      "pass": true
+    },
+    {
+      "category": "angry",
+      "text": "I'm sick of people interrupting me in every meeting.",
+      "expected_core": "anger",
+      "primary": "annoyance",
+      "confidence": 0.9003,
+      "fine_grained": [
+        {
+          "label": "annoyance",
+          "score": 0.9003
+        },
+        {
+          "label": "anger",
+          "score": 0.0828
+        },
+        {
+          "label": "realization",
+          "score": 0.0501
+        }
+      ],
+      "core": "anger",
+      "core_score": 0.851,
+      "ekman_scores": {
+        "anger": 0.8506,
+        "disgust": 0.0179,
+        "fear": 0.0143,
+        "joy": 0.0258,
+        "sadness": 0.0441,
+        "surprise": 0.0474
+      },
+      "sentiment": -0.9011,
+      "pass": true
+    },
+    {
+      "category": "angry",
+      "text": "I hate how unfair this whole situation is.",
+      "expected_core": "anger",
+      "primary": "anger",
+      "confidence": 0.6017,
+      "fine_grained": [
+        {
+          "label": "anger",
+          "score": 0.6017
+        },
+        {
+          "label": "disappointment",
+          "score": 0.2835
+        },
+        {
+          "label": "annoyance",
+          "score": 0.2269
+        }
+      ],
+      "core": "anger",
+      "core_score": 0.501,
+      "ekman_scores": {
+        "anger": 0.5011,
+        "disgust": 0.121,
+        "fear": 0.0331,
+        "joy": 0.0648,
+        "sadness": 0.236,
+        "surprise": 0.0439
+      },
+      "sentiment": -0.8264,
+      "pass": true
+    },
+    {
+      "category": "anxious",
+      "text": "I'm really nervous about my exam tomorrow.",
+      "expected_core": "fear",
+      "primary": "nervousness",
+      "confidence": 0.5781,
+      "fine_grained": [
+        {
+          "label": "nervousness",
+          "score": 0.5781
+        },
+        {
+          "label": "fear",
+          "score": 0.4733
+        },
+        {
+          "label": "optimism",
+          "score": 0.1404
+        }
+      ],
+      "core": "fear",
+      "core_score": 0.704,
+      "ekman_scores": {
+        "anger": 0.0262,
+        "disgust": 0.0191,
+        "fear": 0.7044,
+        "joy": 0.1711,
+        "sadness": 0.0328,
+        "surprise": 0.0463
+      },
+      "sentiment": -0.6115,
+      "pass": true
+    },
+    {
+      "category": "anxious",
+      "text": "My heart keeps racing and I can't stop worrying.",
+      "expected_core": "fear",
+      "primary": "nervousness",
+      "confidence": 0.9238,
+      "fine_grained": [
+        {
+          "label": "nervousness",
+          "score": 0.9238
+        },
+        {
+          "label": "fear",
+          "score": 0.064
+        },
+        {
+          "label": "sadness",
+          "score": 0.0512
+        }
+      ],
+      "core": "fear",
+      "core_score": 0.819,
+      "ekman_scores": {
+        "anger": 0.0369,
+        "disgust": 0.0182,
+        "fear": 0.8191,
+        "joy": 0.0433,
+        "sadness": 0.0454,
+        "surprise": 0.0371
+      },
+      "sentiment": -0.8764,
+      "pass": true
+    },
+    {
+      "category": "anxious",
+      "text": "I'm scared I'll mess up the interview.",
+      "expected_core": "fear",
+      "primary": "fear",
+      "confidence": 0.8256,
+      "fine_grained": [
+        {
+          "label": "fear",
+          "score": 0.8256
+        },
+        {
+          "label": "nervousness",
+          "score": 0.2179
+        },
+        {
+          "label": "embarrassment",
+          "score": 0.1991
+        }
+      ],
+      "core": "fear",
+      "core_score": 0.628,
+      "ekman_scores": {
+        "anger": 0.0298,
+        "disgust": 0.0533,
+        "fear": 0.6285,
+        "joy": 0.1038,
+        "sadness": 0.1516,
+        "surprise": 0.033
+      },
+      "sentiment": -0.7593,
+      "pass": true
+    },
+    {
+      "category": "anxious",
+      "text": "I keep panicking about the deadline next week.",
+      "expected_core": "fear",
+      "primary": "nervousness",
+      "confidence": 0.9345,
+      "fine_grained": [
+        {
+          "label": "nervousness",
+          "score": 0.9345
+        },
+        {
+          "label": "fear",
+          "score": 0.0719
+        },
+        {
+          "label": "optimism",
+          "score": 0.0509
+        }
+      ],
+      "core": "fear",
+      "core_score": 0.834,
+      "ekman_scores": {
+        "anger": 0.0348,
+        "disgust": 0.0199,
+        "fear": 0.8337,
+        "joy": 0.0454,
+        "sadness": 0.0316,
+        "surprise": 0.0345
+      },
+      "sentiment": -0.8746,
+      "pass": true
+    },
+    {
+      "category": "anxious",
+      "text": "I'm anxious that I won't be able to pay rent this month.",
+      "expected_core": "fear",
+      "primary": "fear",
+      "confidence": 0.6245,
+      "fine_grained": [
+        {
+          "label": "fear",
+          "score": 0.6245
+        },
+        {
+          "label": "nervousness",
+          "score": 0.5125
+        },
+        {
+          "label": "optimism",
+          "score": 0.0719
+        }
+      ],
+      "core": "fear",
+      "core_score": 0.791,
+      "ekman_scores": {
+        "anger": 0.0359,
+        "disgust": 0.0199,
+        "fear": 0.7913,
+        "joy": 0.091,
+        "sadness": 0.0366,
+        "surprise": 0.0253
+      },
+      "sentiment": -0.7926,
+      "pass": true
+    },
+    {
+      "category": "grateful",
+      "text": "I'm so grateful for my friends who checked on me today.",
+      "expected_core": "joy",
+      "primary": "gratitude",
+      "confidence": 0.8934,
+      "fine_grained": [
+        {
+          "label": "gratitude",
+          "score": 0.8934
+        },
+        {
+          "label": "sadness",
+          "score": 0.0804
+        },
+        {
+          "label": "fear",
+          "score": 0.0728
+        }
+      ],
+      "core": "joy",
+      "core_score": 0.796,
+      "ekman_scores": {
+        "anger": 0.0229,
+        "disgust": 0.0084,
+        "fear": 0.0648,
+        "joy": 0.7959,
+        "sadness": 0.0716,
+        "surprise": 0.0363
+      },
+      "sentiment": 0.6282,
+      "pass": true
+    },
+    {
+      "category": "grateful",
+      "text": "Thank you to my sister for always being there for me.",
+      "expected_core": "joy",
+      "primary": "gratitude",
+      "confidence": 0.9072,
+      "fine_grained": [
+        {
+          "label": "gratitude",
+          "score": 0.9072
+        },
+        {
+          "label": "sadness",
+          "score": 0.1114
+        },
+        {
+          "label": "caring",
+          "score": 0.1004
+        }
+      ],
+      "core": "joy",
+      "core_score": 0.769,
+      "ekman_scores": {
+        "anger": 0.0305,
+        "disgust": 0.0072,
+        "fear": 0.0634,
+        "joy": 0.7692,
+        "sadness": 0.0944,
+        "surprise": 0.0353
+      },
+      "sentiment": 0.5737,
+      "pass": true
+    },
+    {
+      "category": "grateful",
+      "text": "I feel thankful for a quiet, peaceful morning.",
+      "expected_core": "joy",
+      "primary": "gratitude",
+      "confidence": 0.9035,
+      "fine_grained": [
+        {
+          "label": "gratitude",
+          "score": 0.9035
+        },
+        {
+          "label": "joy",
+          "score": 0.1162
+        },
+        {
+          "label": "realization",
+          "score": 0.0476
+        }
+      ],
+      "core": "joy",
+      "core_score": 0.866,
+      "ekman_scores": {
+        "anger": 0.0268,
+        "disgust": 0.0091,
+        "fear": 0.0173,
+        "joy": 0.8658,
+        "sadness": 0.0354,
+        "surprise": 0.0456
+      },
+      "sentiment": 0.7773,
+      "pass": true
+    },
+    {
+      "category": "grateful",
+      "text": "I really appreciate my teacher's help with my essay.",
+      "expected_core": "joy",
+      "primary": "gratitude",
+      "confidence": 0.7284,
+      "fine_grained": [
+        {
+          "label": "gratitude",
+          "score": 0.7284
+        },
+        {
+          "label": "admiration",
+          "score": 0.3129
+        },
+        {
+          "label": "pride",
+          "score": 0.2038
+        }
+      ],
+      "core": "joy",
+      "core_score": 0.717,
+      "ekman_scores": {
+        "anger": 0.1078,
+        "disgust": 0.0205,
+        "fear": 0.0741,
+        "joy": 0.7167,
+        "sadness": 0.0471,
+        "surprise": 0.0338
+      },
+      "sentiment": 0.4672,
+      "pass": true
+    },
+    {
+      "category": "grateful",
+      "text": "Grateful for my health and my family tonight.",
+      "expected_core": "joy",
+      "primary": "gratitude",
+      "confidence": 0.7961,
+      "fine_grained": [
+        {
+          "label": "gratitude",
+          "score": 0.7961
+        },
+        {
+          "label": "joy",
+          "score": 0.2442
+        },
+        {
+          "label": "realization",
+          "score": 0.0821
+        }
+      ],
+      "core": "joy",
+      "core_score": 0.812,
+      "ekman_scores": {
+        "anger": 0.0221,
+        "disgust": 0.0076,
+        "fear": 0.0092,
+        "joy": 0.8122,
+        "sadness": 0.0652,
+        "surprise": 0.0838
+      },
+      "sentiment": 0.7082,
+      "pass": true
+    }
+  ]
+}

@@ -63,6 +63,17 @@ describe('Model service contract', () => {
     expect(res).toMatchObject({ severity_flag: 'high', crisis_language_detected: true, red_zone_triggered: true });
   });
 
+  it('uses the built-in safety rules without an upstream call when the service has no safety model', async () => {
+    const adapter = fakeAdapter();
+    delete adapter.analyzeSafety;
+    const svc = new ModelService(adapter);
+    const crisis = await svc.analyzeSafety('I want to end my life', validEmotions, null);
+    expect(crisis).toMatchObject({ severity_flag: 'high', crisis_language_detected: true, red_zone_triggered: true });
+    const calm = await svc.analyzeSafety('fine day', validEmotions, null);
+    expect(calm.severity_flag).toBe('normal');
+    expect(calm.provenance?.fallback_reason).toBeUndefined(); // not an error path
+  });
+
   it('validates memory extraction arrays', async () => {
     const svc = new ModelService(fakeAdapter({ extractMemories: async () => [{ text: 'x' }] }));
     const res = await svc.extractMemories('work deadline stress');

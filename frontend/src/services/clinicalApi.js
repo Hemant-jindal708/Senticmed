@@ -288,13 +288,23 @@ export async function getAdminStats() {
 
 export async function listMemories() {
   if (!live()) return [];
-  const { data } = await api.get("/memories", { limit: 20 });
-  return (data || []).map((m) => ({
-    id: m.id,
-    text: m.memory_text,
-    type: m.memory_type,
-    importance: Math.round((m.importance_score ?? 0.5) * 100)
-  }));
+  const { data } = await api.get("/memories", { limit: 50 });
+  // Several entries can yield the same pattern (e.g. every exam entry); show each pattern once
+  const seen = new Set();
+  return (data || [])
+    .filter((m) => {
+      const key = String(m.memory_text || "").trim().toLowerCase();
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .slice(0, 20)
+    .map((m) => ({
+      id: m.id,
+      text: m.memory_text,
+      type: m.memory_type,
+      importance: Math.round((m.importance_score ?? 0.5) * 100)
+    }));
 }
 
 /** feedback: "agree" | "disagree" | "partially" — adjusts the pattern's importance on the server */

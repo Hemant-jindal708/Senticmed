@@ -5,7 +5,8 @@ import DashboardView from "./components/views/DashboardView";
 import JournalView from "./components/views/JournalView";
 import InsightsView from "./components/views/InsightsView";
 import CompanionView from "./components/views/CompanionView";
-import PastChatView from "./components/views/PastChatView";
+import ThreadsView from "./components/views/ThreadsView";
+import EmotionalArcView from "./components/views/EmotionalArcView";
 import ProfileView from "./components/views/ProfileView";
 import AuthPortal from "./components/AuthPortal";
 
@@ -41,6 +42,7 @@ import {
 } from "./components/admin/AdminPortalViews";
 
 import GoogleFitDashboardView from "./components/patient/GoogleFitDashboardView";
+import RedZoneCheckInBanner from "./components/patient/RedZoneCheckInBanner";
 import DoctorWellnessView from "./components/doctor/DoctorWellnessView";
 import AdminUserMgmtView from "./components/admin/AdminUserMgmtView";
 import { homeTabFor, pathToTab, tabToPath } from "./config/routes";
@@ -187,6 +189,9 @@ function App() {
       {/* PATIENT PORTAL ROUTES */}
       {userRole === ROLES.PATIENT && (
         <>
+          {activeTab !== "emotional-arc" && (
+            <RedZoneCheckInBanner uid={currentUser?.uid} refreshKey={entries.length} onOpen={() => setActiveTab("emotional-arc")} />
+          )}
           {activeTab === "dashboard" && (
             <DashboardView
               entries={entries}
@@ -198,7 +203,6 @@ function App() {
           {activeTab === "companion" && (
             <CompanionView currentUser={currentUser} />
           )}
-          {activeTab === "past" && <PastChatView />}
           {activeTab === "appointments" && (
             <PatientAppointmentsView
               onNotification={handleTriggerNotification}
@@ -222,6 +226,8 @@ function App() {
             />
           )}
           {activeTab === "insights" && <InsightsView entries={entries} onNotification={handleTriggerNotification} />}
+          {activeTab === "threads" && <ThreadsView />}
+          {activeTab === "emotional-arc" && <EmotionalArcView onNotification={handleTriggerNotification} />}
           {activeTab === "reminders" && <PatientRemindersView />}
           {activeTab === "messages" && <PatientMessagingView onNotification={handleTriggerNotification} />}
           {activeTab === "history" && <PatientHistoryView entries={entries} />}

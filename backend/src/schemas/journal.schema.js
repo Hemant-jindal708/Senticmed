@@ -50,6 +50,7 @@ const safetyFlagsSchema = z.object({
 });
 
 const visibilitySchema = z.enum(['private', 'shared']);
+const threadIdSchema = z.string().trim().min(1).max(128).regex(/^[A-Za-z0-9_-]+$/, 'Invalid thread id');
 const themesSchema = z.array(z.string().trim().min(1).max(50)).max(20);
 
 /**
@@ -80,7 +81,9 @@ const createJournalEntrySchema = z.object({
   // The emotion the user picked themselves; stored as detected_emotions.corrected_emotion
   self_reported_emotion: z.string().trim().min(1).max(50).optional(),
   // The user's own reflection text; PII-scrubbed and stored as reflection_prompt.user_response
-  reflection_response: z.string().trim().min(1).max(2000).optional()
+  reflection_response: z.string().trim().min(1).max(2000).optional(),
+  // Continue this conversation (thread) of the current session; omitted -> a new thread
+  thread_id: threadIdSchema.optional()
 }).strict();
 
 /**
@@ -123,6 +126,7 @@ const createVoiceEntryQuerySchema = z
     visibility: visibilitySchema.default('private'),
     self_reported_emotion: z.string().trim().min(1).max(50).optional(),
     reflection_response: z.string().trim().min(1).max(2000).optional(),
+    thread_id: threadIdSchema.optional(),
     // comma-separated, e.g. "work,sleep"
     tags: z
       .string()

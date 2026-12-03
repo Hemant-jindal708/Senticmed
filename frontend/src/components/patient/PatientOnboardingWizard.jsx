@@ -31,6 +31,7 @@ export default function PatientOnboardingWizard({ currentUser, initialStep = 1, 
   const [contactName, setContactName] = useState(currentUser?.profile?.emergencyContact?.name || "");
   const [contactRelation, setContactRelation] = useState(currentUser?.profile?.emergencyContact?.relation || "Spouse / Partner");
   const [contactPhone, setContactPhone] = useState(currentUser?.profile?.emergencyContact?.phone || "");
+  const [contactEmail, setContactEmail] = useState(currentUser?.profile?.emergencyContact?.email || "");
   const [contactConsent, setContactConsent] = useState(Boolean(currentUser?.profile?.emergencyContact?.phone));
 
   // Wellness Screening Answers
@@ -55,6 +56,10 @@ export default function PatientOnboardingWizard({ currentUser, initialStep = 1, 
       alert("Please provide emergency contact details and confirm consent.");
       return;
     }
+    if (step === 3 && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail.trim())) {
+      alert("Please add a valid email address for your trusted contact.");
+      return;
+    }
     if (step < totalSteps) {
       setStep(step + 1);
     } else {
@@ -74,7 +79,7 @@ export default function PatientOnboardingWizard({ currentUser, initialStep = 1, 
     }
     const onboardingData = {
       basicInfo: { fullName, language, phone },
-      emergencyContact: { name: contactName, relation: contactRelation, phone: contactPhone },
+      emergencyContact: { name: contactName, relation: contactRelation, phone: contactPhone, email: contactEmail.trim() },
       wellnessAnswers: { mood: moodState, anxiety: anxietyState, sleep: sleepState, energy: energyState },
       safetyAnswers: { crisisThoughts, immediateRisk }
     };
@@ -171,10 +176,11 @@ export default function PatientOnboardingWizard({ currentUser, initialStep = 1, 
           <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <Phone size={20} color="var(--color-primary-dark)" />
-              <h2 style={{ fontSize: 18, fontWeight: 800 }}>Emergency Contact</h2>
+              <h2 style={{ fontSize: 18, fontWeight: 800 }}>Trusted Contact</h2>
             </div>
             <p style={{ fontSize: 13, color: "var(--color-text-muted)" }}>
-              Designate a trusted individual who can be reached according to SentiMed safety policies.
+              Choose someone you trust. If your journal shows a difficult stretch, we'll suggest reaching out to them,
+              and if three daily check-ins in a row go unanswered, we'll email them to check in on you.
             </p>
 
             <div>
@@ -197,6 +203,11 @@ export default function PatientOnboardingWizard({ currentUser, initialStep = 1, 
               <input type="text" className="input-field" placeholder="+1 (555) 987-6543" value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} required />
             </div>
 
+            <div>
+              <label style={{ fontSize: 12, fontWeight: 700, color: "var(--color-text-muted)", display: "block", marginBottom: 4 }}>CONTACT EMAIL</label>
+              <input type="email" className="input-field" placeholder="jane@example.com" value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} required />
+            </div>
+
             <div style={{ display: "flex", alignItems: "flex-start", gap: 10, marginTop: 6 }}>
               <input
                 type="checkbox"
@@ -206,7 +217,8 @@ export default function PatientOnboardingWizard({ currentUser, initialStep = 1, 
                 style={{ width: 18, height: 18, marginTop: 2, accentColor: "var(--color-primary)" }}
               />
               <label htmlFor="emergency-consent" style={{ fontSize: 12, color: "var(--color-text)", lineHeight: 1.4 }}>
-                I understand that this contact may be reached according to SentiMed's safety and emergency policy in urgent situations.
+                I agree that this contact may be reached according to SentiMed's safety and emergency policy in urgent situations,
+                including an email (with no journal content) if I skip or don't answer three daily wellbeing check-ins in a row.
               </label>
             </div>
           </div>

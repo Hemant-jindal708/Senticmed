@@ -69,7 +69,13 @@ class JournalRepository {
         severity_flag: data.safety_flags?.severity_flag || 'normal',
         red_zone_triggered: data.safety_flags?.red_zone_triggered || false,
         crisis_language_detected: data.safety_flags?.crisis_language_detected || false
-      }
+      },
+      // SoulScribe pipeline: where the entry sits, how it scored, its summary and the reflection
+      session_id: data.session_id || null,
+      thread_id: data.thread_id || null,
+      emotion_score: data.emotion_score || null,
+      summary: data.summary || null,
+      soul_reflection: data.soul_reflection || null
     };
 
     const docRef = await this.collection.add(entry);
@@ -164,6 +170,17 @@ class JournalRepository {
     if (updates.biometrics) {
       const current = existing.data().biometrics || {};
       payload.biometrics = { ...current, ...updates.biometrics };
+    }
+    // Set only by the service (re-analysis after a text edit, background analysis)
+    for (const field of ['emotion_score', 'summary', 'intent_object_replace', 'reflection_prompt_replace']) {
+      if (updates[field] === undefined) continue;
+      if (field === 'intent_object_replace') payload.intent_object = updates[field];
+      else if (field === 'reflection_prompt_replace') {
+        const current = existing.data().reflection_prompt || {};
+        // keep what the user wrote; replace only the generated prompt
+        payload.reflection_prompt = { ...updates[field], user_response: current.user_response ?? null,
+          user_response_timestamp: current.user_response_timestamp ?? null, was_helpful: current.was_helpful ?? null };
+      } else payload[field] = updates[field];
     }
     if (updates.safety_flags) {
       const current = existing.data().safety_flags || {};

@@ -9,6 +9,16 @@ const COLLECTIONS = Object.freeze({
   JOURNAL_ENTRIES: 'journal_entries',
   // doc id = journal entry id; sentence embedding of the entry for "Chat with your past"
   JOURNAL_EMBEDDINGS: 'journal_embeddings',
+  // doc id = journal entry id; sentence embedding of the entry's SUMMARY (RAG over past entries)
+  JOURNAL_SUMMARY_EMBEDDINGS: 'journal_summary_embeddings',
+  // One journaling session per login (opened at sign-in, closed at sign-out)
+  JOURNAL_SESSIONS: 'journal_sessions',
+  // A conversation inside a session: an entry, the reflection, and the follow-ups
+  JOURNAL_THREADS: 'journal_threads',
+  // Red-zone check-in responses (contact / activity / ignored) and escalations
+  RED_ZONE_LOGS: 'red_zone_logs',
+  // doc id = user uid; trusted contacts + coping activities for the red-zone check-in
+  SUPPORT_PLANS: 'support_plans',
   REFLECTION_PROMPTS: 'reflection_prompts_and_responses',
   RED_FLAG_ALERTS: 'red_flag_alert_logs',
   CONSENT_AUDIT: 'consent_audit_logs',

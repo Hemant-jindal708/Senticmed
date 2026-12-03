@@ -1,0 +1,48 @@
+angry_excited_david.wav  agree    v=anger    0.55 text=anger    fused=anger    0.79 | I am so angry. My manager blamed me for his mistak
+angry_excited_hazel.wav  agree    v=anger    0.90 text=anger    fused=anger    0.88 | I am so angry. My manager blamed me for his mistak
+angry_excited_zira.wav  agree    v=anger    0.62 text=anger    fused=anger    0.80 | I am so angry. My manager blamed me for his mistak
+angry_loud_david.wav  agree    v=anger    0.54 text=anger    fused=anger    0.79 | I am so angry. My manager blamed me for his mistak
+angry_loud_hazel.wav  agree    v=anger    0.89 text=anger    fused=anger    0.88 | I am so angry. My manager blamed me for his mistak
+angry_loud_zira.wav  agree    v=anger    0.59 text=anger    fused=anger    0.79 | I am so angry. My manager blamed me for his mistak
+angry_low_david.wav  agree    v=anger    0.71 text=anger    fused=anger    0.85 | I am so angry. My manager blamed me for his mistak
+angry_low_hazel.wav  agree    v=anger    0.83 text=anger    fused=anger    0.87 | I am so angry. My manager blamed me for his mistak
+angry_low_zira.wav  agree    v=anger    0.72 text=anger    fused=anger    0.86 | I am so angry. My manager blamed me for his mistak
+angry_normal_david.wav  agree    v=anger    0.74 text=anger    fused=anger    0.85 | I am so angry. My manager blamed me for his mistak
+angry_normal_hazel.wav  agree    v=anger    0.89 text=anger    fused=anger    0.88 | I am so angry. My manager blamed me for his mistak
+angry_normal_zira.wav  agree    v=anger    0.80 text=anger    fused=anger    0.86 | I am so angry. My manager blamed me for his mistak
+calm_excited_david.wav  voice_neutral v=neutral  0.66 text=joy      fused=joy      0.81 | Today was a quiet day. I went for a walk, made som
+calm_excited_hazel.wav  voice_neutral v=neutral  0.53 text=joy      fused=joy      0.81 | Today was a quiet day. I went for a walk, made som
+calm_excited_zira.wav  voice_neutral v=neutral  0.69 text=joy      fused=joy      0.81 | Today was a quiet day. I went for a walk, made som
+calm_loud_david.wav  voice_neutral v=neutral  0.64 text=joy      fused=joy      0.81 | Today was a quiet day. I went for a walk, made som
+calm_loud_hazel.wav  voice_neutral v=neutral  0.53 text=joy      fused=joy      0.81 | Today was a quiet day. I went for a walk, made som
+calm_loud_zira.wav  voice_neutral v=neutral  0.68 text=joy      fused=joy      0.81 | Today was a quiet day. I went for a walk, made som
+calm_low_david.wav  voice_neutral v=neutral  0.53 text=joy      fused=joy      0.81 | Today was a quiet day. I went for a walk, made som
+calm_low_hazel.wav  voice_neutral v=neutral  0.47 text=joy      fused=joy      0.81 | Today was a quiet day. I went for a walk, made som
+calm_low_zira.wav  voice_neutral v=neutral  0.62 text=joy      fused=joy      0.81 | Today was a quiet day. I went for a walk, made som
+calm_normal_david.wav  voice_neutral v=neutral  0.68 text=joy      fused=joy      0.81 | Today was a quiet day. I went for a walk, made som
+calm_normal_hazel.wav  voice_neutral v=neutral  0.50 text=joy      fused=joy      0.81 | Today was a quiet day. I went for a walk, made som
+calm_normal_zira.wav  voice_neutral v=neutral  0.74 text=joy      fused=joy      0.81 | Today was a quiet day. I went for a walk, made som
+happy_excited_david.wav  conflict v=fear     0.39 text=joy      fused=joy      0.64 | I just got back from the beach with my friends. It
+happy_excited_hazel.wav  conflict v=anger    0.35 text=joy      fused=joy      0.63 | I just got back from the beach with my friends. It
+happy_excited_zira.wav  conflict v=fear     0.56 text=joy      fused=joy      0.59 | I just got back from the beach with my friends. It
+happy_loud_david.wav  voice_neutral v=neutral  0.39 text=joy      fused=joy      0.81 | I just got back from the beach with my friends. It
+happy_loud_hazel.wav  conflict v=fear     0.36 text=joy      fused=joy      0.59 | I just got back from the beach with my friends. It
+happy_loud_zira.wav  conflict v=fear     0.48 text=joy      fused=joy      0.60 | I just got back from the beach with my friends. It
+happy_low_david.wav  agree    v=joy      0.40 text=joy      fused=joy      0.75 | I just got back from the beach with my friends. It
+happy_low_hazel.wav  conflict v=sadness  0.38 text=joy      fused=joy      0.71 | I just got back from the beach with my friends. It
+happy_low_zira.wav  conflict v=sadness  0.41 text=joy      fused=joy      0.64 | I just got back from the beach with my friends. It
+happy_normal_david.wav  voice_neutral v=neutral  0.39 text=joy      fused=joy      0.87 | I just got back from the beach with my friends. It
+happy_normal_hazel.wav  voice_neutral v=neutral  0.39 text=joy      fused=joy      0.81 | I just got back from the beach with my friends. It
+happy_normal_zira.wav  voice_neutral v=neutral  0.40 text=joy      fused=joy      0.87 | I just got back from the beach with my friends. It
+sad_excited_david.wav  conflict v=anger    0.39 text=sadness  fused=sadness  0.57 | I feel so alone today. Nothing I do seems to matte
+sad_excited_hazel.wav  conflict v=anger    0.68 text=sadness  fused=sadness  0.57 | I feel so alone today. Nothing I do seems to matte
+sad_excited_zira.wav  conflict v=anger    0.35 text=sadness  fused=sadness  0.58 | I feel so alone today. Nothing I do seems to matte
+sad_loud_david.wav  conflict v=disgust  0.53 text=sadness  fused=sadness  0.57 | I feel so alone today. Nothing I do seems to matte
+sad_loud_hazel.wav  conflict v=anger    0.64 text=sadness  fused=sadness  0.57 | I feel so alone today. Nothing I do seems to matte
+sad_loud_zira.wav  voice_neutral v=neutral  0.30 text=sadness  fused=sadness  0.82 | I feel so alone today. Nothing I do seems to matte
+sad_low_david.wav  agree    v=sadness  0.36 text=sadness  fused=sadness  0.73 | I feel so alone today. Nothing I do seems to matte
+sad_low_hazel.wav  voice_neutral v=neutral  0.42 text=sadness  fused=sadness  0.82 | I feel so alone today. Nothing I do seems to matte
+sad_low_zira.wav  agree    v=sadness  0.62 text=sadness  fused=sadness  0.80 | I feel so alone today. Nothing I do seems to matte
+sad_normal_david.wav  conflict v=anger    0.49 text=sadness  fused=sadness  0.58 | I feel so alone today. Nothing I do seems to matte
+sad_normal_hazel.wav  conflict v=anger    0.44 text=sadness  fused=sadness  0.58 | I feel so alone today. Nothing I do seems to matte
+sad_normal_zira.wav  voice_neutral v=neutral  0.35 text=sadness  fused=sadness  0.82 | I feel so alone today. Nothing I do seems to matte

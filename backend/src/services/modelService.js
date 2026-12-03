@@ -251,14 +251,8 @@ class HttpModelAdapter {
     return res.data;
   }
 
-  async analyzeSafety(content, detectedEmotions, biometrics) {
-    const res = await this.client.post('/api/analysis/safety', {
-      content,
-      detected_emotions: detectedEmotions,
-      biometrics
-    });
-    return res.data;
-  }
+  // No analyzeSafety here: the local model service deliberately has no safety route
+  // (model_service/server.py), so crisis detection stays rule-based in ModelService.
 
   async generateReflection(content, primaryEmotion, sentimentScore, intent, extractedThemes) {
     const res = await this.client.post('/api/analysis/reflection', {
@@ -287,6 +281,27 @@ class HttpModelAdapter {
   async answerFromPast(question, entries) {
     const res = await this.client.post('/api/analysis/ask', { question, entries }, {
       timeout: Math.max(this.timeoutMs, 60000) // a free-text answer is longer than the JSON analysis
+    });
+    return res.data;
+  }
+
+  async summarizeEntry(content, emotions) {
+    const res = await this.client.post('/api/analysis/summary', { content, emotions }, {
+      timeout: Math.max(this.timeoutMs, 60000)
+    });
+    return res.data;
+  }
+
+  async companionReflection(payload) {
+    const res = await this.client.post('/api/analysis/companion', payload, {
+      timeout: Math.max(this.timeoutMs, 60000)
+    });
+    return res.data;
+  }
+
+  async companionChat(payload) {
+    const res = await this.client.post('/api/analysis/chat', payload, {
+      timeout: Math.max(this.timeoutMs, 60000)
     });
     return res.data;
   }
@@ -340,6 +355,12 @@ const RESULT_SCHEMAS = {
     dim: z.number().int().positive(),
     embeddings: z.array(z.array(z.number()))
   }),
+  summarizeEntry: z.object({
+    summary: z.string().min(1),
+    themes: z.array(z.string()).default([])
+  }).passthrough(),
+  companionReflection: z.object({ message: z.string().min(1) }).passthrough(),
+  companionChat: z.object({ message: z.string().min(1) }).passthrough(),
   answerFromPast: z.object({
     answer: z.string().min(1),
     cited_entry_ids: z.array(z.string()).default([])
@@ -423,6 +444,10 @@ class ModelService {
   }
 
   async analyzeSafety(content, detectedEmotions, biometrics) {
+    // Adapters without a safety model use the built-in rules directly (no failed upstream call)
+    if (typeof this.adapter.analyzeSafety !== 'function') {
+      return this.fallback.analyzeSafety(content, detectedEmotions, biometrics);
+    }
     const result = await this._call('analyzeSafety', [content, detectedEmotions, biometrics]);
     if (this.usingFallbackOnly) return result;
     const baseline = await this.fallback.analyzeSafety(content, detectedEmotions, biometrics);
@@ -452,6 +477,21 @@ class ModelService {
   /** LLM answer grounded in the given entries, or null (callers then build a plain summary). */
   async answerFromPast(question, entries) {
     return this._optional('answerFromPast', [question, entries]);
+  }
+
+  /** Local-LLM summary of one entry ({ summary, themes }), or null. */
+  async summarizeEntry(content, emotions) {
+    return this._optional('summarizeEntry', [content, emotions]);
+  }
+
+  /** Local-LLM reflective message ({ message }), or null. */
+  async companionReflection(payload) {
+    return this._optional('companionReflection', [payload]);
+  }
+
+  /** Local-LLM AI Companion chat reply ({ message }) while the RAG chatbot is offline, or null. */
+  async companionChat(payload) {
+    return this._optional('companionChat', [payload]);
   }
 
   /** Model-only calls with no rule-based stand-in: null instead of a fallback result. */

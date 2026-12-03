@@ -105,6 +105,72 @@ async function send(method, path, { body, rawBody, contentType, query, timeoutMs
   return { data: payload?.data ?? null, pagination: payload?.pagination ?? null };
 }
 
+/**
+ * POST that reads a plain-text streamed response, calling onChunk(text) as pieces arrive.
+ * Resolves to the full text. Errors before the stream starts are ApiErrors like send();
+ * `signal` cancels it. `firstByteTimeoutMs` bounds the wait for the response to begin.
+ */
+export async function streamPost(path, body, { onChunk, signal, firstByteTimeoutMs = 90000, retryOnAuth = true } = {}) {
+  const headers = { Accept: "text/plain, application/json", "Content-Type": "application/json" };
+  const token = await getIdToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  signal?.addEventListener("abort", abort, { once: true });
+  const timer = setTimeout(abort, firstByteTimeoutMs);
+
+  let response;
+  try {
+    response = await fetch(`${BASE_URL}${path}`, { method: "POST", headers, body: JSON.stringify(body), signal: controller.signal });
+  } catch (err) {
+    signal?.removeEventListener("abort", abort);
+    if (err.name === "AbortError") throw new ApiError(FRIENDLY_MESSAGES.TIMEOUT, { code: "TIMEOUT" });
+    throw new ApiError(FRIENDLY_MESSAGES.NETWORK_ERROR, { code: "NETWORK_ERROR" });
+  } finally {
+    clearTimeout(timer);
+  }
+
+  if (!response.ok || (response.headers.get("content-type") || "").includes("application/json")) {
+    signal?.removeEventListener("abort", abort);
+    let payload = null;
+    try {
+      payload = await response.json();
+    } catch {
+      payload = null;
+    }
+    const code = payload?.error?.code || (response.status === 401 ? "UNAUTHORIZED" : "HTTP_ERROR");
+    if (response.status === 401 && retryOnAuth && code === "TOKEN_EXPIRED" && auth?.currentUser) {
+      await getIdToken(true);
+      return streamPost(path, body, { onChunk, signal, firstByteTimeoutMs, retryOnAuth: false });
+    }
+    throw new ApiError(payload?.error?.message || `Request failed (${response.status})`, { status: response.status, code });
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const piece = decoder.decode(value, { stream: true });
+      if (piece) {
+        text += piece;
+        onChunk?.(piece, text);
+      }
+    }
+    const tail = decoder.decode();
+    if (tail) {
+      text += tail;
+      onChunk?.(tail, text);
+    }
+  } finally {
+    signal?.removeEventListener("abort", abort);
+  }
+  return text;
+}
+
 export const api = {
   get: (path, query, opts) => send("GET", path, { ...opts, query }),
   post: (path, body, opts) => send("POST", path, { ...opts, body }),

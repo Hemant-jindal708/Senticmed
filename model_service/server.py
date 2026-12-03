@@ -19,6 +19,7 @@ plus, from a local LLM (llm_backend.py, default Qwen2.5-1.5B-Instruct; LOAD_LLM=
   POST /api/analysis/intent        {content}
   POST /api/analysis/reflection    {content, primary_emotion?, ...}
   POST /api/analysis/memories      {content, primary_emotion?}
+  POST /api/analysis/chat          {message, history?, related?, emotions?, crisis?}  (AI Companion, RAG offline)
 Safety is deliberately NOT a route here: crisis detection stays rule-based in the backend.
 Any route that cannot answer returns 503, so the backend uses its built-in rules for that call.
 
@@ -31,6 +32,7 @@ import sys
 import uuid
 import shutil
 import logging
+import threading
 import subprocess
 from pathlib import Path
 
@@ -60,6 +62,12 @@ LLM_DEVICE = os.getenv("LLM_DEVICE") or None                       # default: cu
 # Sentence embeddings for "Chat with your past" (semantic journal search)
 LOAD_EMBEDDER = os.getenv("LOAD_EMBEDDER", "true").lower() == "true"
 EMBED_MODEL = os.getenv("EMBED_MODEL", "sentence-transformers/all-MiniLM-L6-v2")
+# The small embedding model is fast on CPU; keeping it off the GPU leaves VRAM for the big models
+EMBED_DEVICE = os.getenv("EMBED_DEVICE", "cpu")
+# Whisper in float16 on CUDA halves its memory (~0.5 GB saved) with the same transcripts in practice.
+# On an 8 GB laptop GPU, all five models in full precision overflow VRAM and the driver pages to
+# system RAM, which made voice analysis ~10x slower.
+WHISPER_FP16 = os.getenv("WHISPER_FP16", "true").lower() == "true"
 FFMPEG = os.getenv("FFMPEG_PATH") or shutil.which("ffmpeg")
 if FFMPEG:  # the Whisper pipeline also calls "ffmpeg" by name when given a file path
     os.environ["PATH"] = str(Path(FFMPEG).parent) + os.pathsep + os.environ.get("PATH", "")
@@ -113,7 +121,9 @@ NEGATIVE = ("anger", "disgust", "fear", "sadness")
 
 # analyse_recording() computes the voice model's 7-class output but returns only the fused result.
 # Keep the last raw audio logits so the API can also report the voice model's own probabilities.
-# (Requests run one at a time: the audio endpoint is a blocking call on the event loop.)
+# The audio endpoint runs in FastAPI's thread pool; _AUDIO_LOCK keeps recordings one at a time,
+# so this shared state belongs to the recording being analysed.
+_AUDIO_LOCK = threading.Lock()
 _last_audio = {"logits": None, "windows": 0, "seconds": 0.0}
 _orig_audio_predict = fusion.audio_predict
 
@@ -199,9 +209,17 @@ B: dict = {"text_model": None, "asr": None, "audio_model": None, "text_model_nam
 
 def load_models():
     log.info("Device: %s | model dir: %s", fusion.DEVICE, MODEL_DIR)
-    B["audio_model"], B["processor"], B["audio_classes"] = fusion.load_audio_model()
     B["params"] = fusion.load_params()
-    log.info("Audio model loaded: %s", B["audio_classes"])
+    if Path(fusion.AUDIO_WEIGHTS_PATH).exists():
+        B["audio_model"], B["processor"], B["audio_classes"] = fusion.load_audio_model()
+        log.info("Audio model loaded: %s", B["audio_classes"])
+    else:
+        # The weights are not in git (1.3 GB). Without them the service still starts: text, LLM and
+        # embeddings work, and /api/analysis/audio answers 503 (the app shows "voice unavailable").
+        # The class list (small, in git) is still needed to map text emotions onto the 6 core ones.
+        B["audio_classes"] = [str(c) for c in np.load(fusion.AUDIO_CLASSES_PATH, allow_pickle=True)]
+        log.warning("Voice model weights NOT found (%s) -> voice journal disabled. "
+                    "Get wavlm_best_weights.pt from the ML team's Drive.", fusion.AUDIO_WEIGHTS_PATH)
 
     if Path(fusion.TEXT_WEIGHTS_PATH).exists() and Path(fusion.TEXT_LABELS_PATH).exists():
         (B["text_model"], B["tokenizer"], B["text_labels"], B["thresholds"]) = fusion.load_text_model()
@@ -222,8 +240,10 @@ def load_models():
 
     if LOAD_WHISPER:
         from transformers import pipeline
+        on_gpu = fusion.DEVICE == "cuda"
         B["asr"] = pipeline("automatic-speech-recognition", model=WHISPER_MODEL, chunk_length_s=30,
-                            device=0 if fusion.DEVICE == "cuda" else -1)
+                            device=0 if on_gpu else -1,
+                            torch_dtype=torch.float16 if (on_gpu and WHISPER_FP16) else torch.float32)
         log.info("Whisper loaded: %s", WHISPER_MODEL)
 
     if LOAD_LLM:
@@ -236,7 +256,7 @@ def load_models():
     if LOAD_EMBEDDER:
         try:
             import embed_backend
-            B["embedder"] = embed_backend.Embedder(EMBED_MODEL)
+            B["embedder"] = embed_backend.Embedder(EMBED_MODEL, device=EMBED_DEVICE)
         except Exception as e:  # the backend then searches the journal by keywords
             log.error("Embedding model not loaded (%s): %s", EMBED_MODEL, e)
 
@@ -331,6 +351,7 @@ def health():
             "llm_model": B["llm"].model_id if B["llm"] else None,
             "llm_device": B["llm"].device if B["llm"] else None,
             "embedder": B["embedder"].model_id if B["embedder"] else None,
+            "gpu_memory_gb": round(torch.cuda.memory_reserved() / 1e9, 2) if torch.cuda.is_available() else None,
         },
         "audio_classes": B.get("audio_classes"),
     }
@@ -404,6 +425,89 @@ def memories(req: ContentReq, authorization: str | None = Header(None)):
     return _llm_analysis(req)["memories"]
 
 
+class SummaryReq(BaseModel):
+    content: str = Field(min_length=1, max_length=10000)
+    emotions: list[str] = Field(default_factory=list, max_length=10)
+
+
+@app.post("/api/analysis/summary")
+def summary(req: SummaryReq, authorization: str | None = Header(None)):
+    """Short summary + themes of one entry (fallback when the backend has no Gemini)."""
+    import llm_backend
+    check_key(authorization)
+    if B["llm"] is None:
+        raise HTTPException(503, "Local LLM not loaded")
+    try:
+        return {**B["llm"].summarize(req.content, req.emotions), "provenance": _llm_provenance()}
+    except llm_backend.LLMUnavailable as e:
+        raise HTTPException(503, str(e))
+
+
+class CompanionEmotion(BaseModel):
+    label: str = Field(max_length=60)
+    polarity: str = Field(max_length=20)
+
+
+class CompanionRelated(BaseModel):
+    date: str | None = Field(default=None, max_length=40)
+    summary: str = Field(max_length=600)
+    emotions: list[str] = Field(default_factory=list, max_length=10)
+
+
+class CompanionTurn(BaseModel):
+    text: str = Field(max_length=2000)
+    reply: str | None = Field(default=None, max_length=2000)
+
+
+class CompanionReq(BaseModel):
+    content: str = Field(min_length=1, max_length=10000)
+    emotions: list[CompanionEmotion] = Field(default_factory=list, max_length=10)
+    summary: str = Field(default="", max_length=600)
+    themes: list[str] = Field(default_factory=list, max_length=10)
+    related: list[CompanionRelated] = Field(default_factory=list, max_length=5)
+    history: list[CompanionTurn] = Field(default_factory=list, max_length=6)
+    crisis: bool = False
+
+
+@app.post("/api/analysis/companion")
+def companion(req: CompanionReq, authorization: str | None = Header(None)):
+    """Reflective message for a journal entry (fallback when the backend has no Gemini)."""
+    import llm_backend
+    check_key(authorization)
+    if B["llm"] is None:
+        raise HTTPException(503, "Local LLM not loaded")
+    try:
+        return {"message": B["llm"].companion(req.model_dump()), "provenance": _llm_provenance()}
+    except llm_backend.LLMUnavailable as e:
+        raise HTTPException(503, str(e))
+
+
+class ChatTurn(BaseModel):
+    role: str = Field(pattern="^(user|assistant)$")
+    content: str = Field(max_length=4000)
+
+
+class ChatReq(BaseModel):
+    message: str = Field(min_length=1, max_length=4000)
+    history: list[ChatTurn] = Field(default_factory=list, max_length=12)
+    related: list[CompanionRelated] = Field(default_factory=list, max_length=5)
+    emotions: list[CompanionEmotion] = Field(default_factory=list, max_length=10)
+    crisis: bool = False
+
+
+@app.post("/api/analysis/chat")
+def chat(req: ChatReq, authorization: str | None = Header(None)):
+    """AI Companion chat reply (the backend's fallback while the RAG chatbot is offline)."""
+    import llm_backend
+    check_key(authorization)
+    if B["llm"] is None:
+        raise HTTPException(503, "Local LLM not loaded")
+    try:
+        return {"message": B["llm"].chat(req.model_dump()), "provenance": _llm_provenance()}
+    except llm_backend.LLMUnavailable as e:
+        raise HTTPException(503, str(e))
+
+
 class EmbedReq(BaseModel):
     texts: list[str] = Field(min_length=1, max_length=64)
 
@@ -446,10 +550,14 @@ def ask(req: AskReq, authorization: str | None = Header(None)):
             "provenance": _llm_provenance()}
 
 
+# Plain `def`: ffmpeg + Whisper + WavLM are blocking and can take minutes on long recordings or CPU.
+# In the thread pool they no longer stall /health and the text routes while a recording is analysed.
 @app.post("/api/analysis/audio")
-async def analyse_audio(file: UploadFile = File(...), authorization: str | None = Header(None)):
+def analyse_audio(file: UploadFile = File(...), authorization: str | None = Header(None)):
     check_key(authorization)
-    data = await file.read()
+    if B["audio_model"] is None:
+        raise HTTPException(503, "Voice model weights (wavlm_best_weights.pt) not installed")
+    data = file.file.read(MAX_UPLOAD_BYTES + 1)
     if len(data) > MAX_UPLOAD_BYTES:
         raise HTTPException(413, "Audio file too large")
     raw = TMP_DIR / f"{uuid.uuid4().hex}{Path(file.filename or 'clip').suffix or '.bin'}"
@@ -457,38 +565,44 @@ async def analyse_audio(file: UploadFile = File(...), authorization: str | None 
     wav = None
     try:
         wav = to_wav16k(raw)
-        _last_audio.update(logits=None, windows=0, seconds=0.0, raw_seconds=None)
-
-        if B["text_model"] is not None and B["asr"] is not None:
-            # the team's exact fusion rule; it runs Whisper itself, so it is not transcribed twice
-            r = fusion.analyse_recording(B, str(wav))
-            r["voice_scores"] = voice_scores_from_last()
-            scores = r["fused_scores"] or r["voice_scores"] or {}
-            conf = max(scores.values()) if scores else None
-            sentiment = sentiment_from(scores)
-        else:
-            transcript = B["asr"](str(wav))["text"].strip() if B["asr"] else ""
-            r = audio_only(wav, transcript)
-            conf, sentiment = r.pop("_confidence"), r.pop("_sentiment")
-
-        primary = r["emotion"]
-        return {
-            **r,
-            "voice_seconds_analysed": _last_audio["seconds"],
-            "voice_windows": _last_audio["windows"],
-            # same shape the backend stores as journal_entry.detected_emotions
-            "detected_emotions": {
-                "primary_state": primary,
-                "confidence": round(float(conf if conf is not None else 0.0), 4),
-                "sentiment_score": sentiment,
-                "all_28_states": {e["label"]: e["score"] for e in r["fine_grained_emotions"]},
-                "fusion": {k: r[k] for k in ("decision", "text_says", "voice_says", "voice_raw")},
-                "provenance": {"adapter": "sentimed-local",
-                               "model": f"wavlm-large+{B.get('text_model_name')}" if B["text_model"] else "wavlm-large",
-                               "is_mock": False},
-            },
-        }
+        with _AUDIO_LOCK:
+            return _analyse_wav(wav)
     finally:
         for p in (raw, wav):
             if p is not None and p.exists():
                 p.unlink()
+
+
+def _analyse_wav(wav: Path) -> dict:
+    """Voice + text analysis of one 16 kHz WAV. Caller holds _AUDIO_LOCK."""
+    _last_audio.update(logits=None, windows=0, seconds=0.0, raw_seconds=None)
+
+    if B["text_model"] is not None and B["asr"] is not None:
+        # the team's exact fusion rule; it runs Whisper itself, so it is not transcribed twice
+        r = fusion.analyse_recording(B, str(wav))
+        r["voice_scores"] = voice_scores_from_last()
+        scores = r["fused_scores"] or r["voice_scores"] or {}
+        conf = max(scores.values()) if scores else None
+        sentiment = sentiment_from(scores)
+    else:
+        transcript = B["asr"](str(wav))["text"].strip() if B["asr"] else ""
+        r = audio_only(wav, transcript)
+        conf, sentiment = r.pop("_confidence"), r.pop("_sentiment")
+
+    primary = r["emotion"]
+    return {
+        **r,
+        "voice_seconds_analysed": _last_audio["seconds"],
+        "voice_windows": _last_audio["windows"],
+        # same shape the backend stores as journal_entry.detected_emotions
+        "detected_emotions": {
+            "primary_state": primary,
+            "confidence": round(float(conf if conf is not None else 0.0), 4),
+            "sentiment_score": sentiment,
+            "all_28_states": {e["label"]: e["score"] for e in r["fine_grained_emotions"]},
+            "fusion": {k: r[k] for k in ("decision", "text_says", "voice_says", "voice_raw")},
+            "provenance": {"adapter": "sentimed-local",
+                           "model": f"wavlm-large+{B.get('text_model_name')}" if B["text_model"] else "wavlm-large",
+                           "is_mock": False},
+        },
+    }

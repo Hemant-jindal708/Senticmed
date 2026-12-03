@@ -52,8 +52,8 @@ const ART = path.resolve(__dirname, 'artifacts');
     await r.step('journal works offline (localStorage) and keeps the privacy choice', async () => {
       await page.getByRole('button', { name: 'Journal & Diary', exact: true }).first().click();
       await page.getByRole('button', { name: /Private Only/ }).click();
-      await page.getByPlaceholder(/What is on your mind today/).fill('Sandbox entry stays in this browser.');
-      await page.getByRole('button', { name: /Save Entry/ }).click();
+      await page.getByPlaceholder(/What is on your mind today|Reply to SoulScribe/).fill('Sandbox entry stays in this browser.');
+      await page.getByRole('button', { name: /Save Entry|Reflect with SoulScribe|^Reply$/ }).click();
       await page.getByText('Journal Saved').waitFor();
       const card = page.locator('.card', { hasText: 'Sandbox entry stays in this browser.' }).last();
       H.expect(await card.innerText(), 'privacy kept').toContain('Private');

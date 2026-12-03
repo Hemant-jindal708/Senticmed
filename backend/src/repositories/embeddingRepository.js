@@ -8,8 +8,8 @@ const MAX_PER_USER = 2000;
  * `content_hash` detects edited entries; `model` detects a changed embedding model.
  */
 class EmbeddingRepository {
-  constructor() {
-    this.collection = db.collection(COLLECTIONS.JOURNAL_EMBEDDINGS);
+  constructor(collectionName = COLLECTIONS.JOURNAL_EMBEDDINGS) {
+    this.collection = db.collection(collectionName);
   }
 
   /** Map entryId -> { model, content_hash, vector } for one user. Equality filter only (no composite index). */
@@ -41,3 +41,5 @@ class EmbeddingRepository {
 }
 
 module.exports = new EmbeddingRepository();
+// Same storage for the entry SUMMARIES that the SoulScribe RAG search compares
+module.exports.summaries = new EmbeddingRepository(COLLECTIONS.JOURNAL_SUMMARY_EMBEDDINGS);

@@ -18,7 +18,8 @@ import {
   Users,
   Activity,
   UserCog,
-  Search
+  GitBranch,
+  LineChart
 } from 'lucide-react';
 import { ROLES } from '../constants/roles';
 
@@ -26,9 +27,10 @@ export const patientNavigation = [
   { id: "dashboard", label: "Dashboard", icon: BarChart3 },
   { id: "google-fit", label: "Google Fit", icon: Activity },
   { id: "companion", label: "AI Companion", icon: Bot },
-  { id: "past", label: "Chat with Your Past", icon: Search },
   { id: "doctor-consultations", label: "Doctor Consultations", icon: Video },
   { id: "journal", label: "Journal & Diary", icon: BookOpen },
+  { id: "threads", label: "Journal Threads", icon: GitBranch },
+  { id: "emotional-arc", label: "Emotional Arc", icon: LineChart },
   { id: "insights", label: "Mood & Insights", icon: TrendingUp },
   { id: "appointments", label: "Appointments", icon: Calendar },
   { id: "reminders", label: "Reminders", icon: Bell },

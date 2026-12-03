@@ -3,8 +3,6 @@ import { Mic, Square, RotateCcw, Loader2, Send, AlertCircle } from 'lucide-react
 import { useAudioRecorder, formatSeconds as fmt } from '../../hooks/useAudioRecorder';
 
 const MAX_SECONDS = 120;
-// The voice-emotion model listens to the first 12 s; Whisper transcribes the whole recording
-const VOICE_MODEL_SECONDS = 12;
 
 /**
  * Records a voice journal entry in the browser and hands the Blob to onSubmit.
@@ -76,7 +74,7 @@ export default function VoiceRecorder({ onSubmit, busy = false, disabled = false
           )}
           <div style={{ fontSize: 11, color: 'var(--color-text-muted)', textAlign: 'center', maxWidth: 360 }}>
             Speak naturally about your day. Your words are transcribed and your tone of voice is analysed
-            (mainly the first {VOICE_MODEL_SECONDS} seconds). The recording itself is not stored.
+            over the whole recording. The recording itself is not stored.
           </div>
         </>
       )}

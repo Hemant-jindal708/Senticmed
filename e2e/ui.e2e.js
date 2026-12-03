@@ -36,12 +36,12 @@ const entryCard = (page, text) =>
   page.locator('.card', { hasText: text }).filter({ has: page.locator('button[title="Delete entry"], button[title^="Click again"]') }).last();
 
 async function writeEntry(page, text, tag) {
-  await page.getByPlaceholder(/What is on your mind today/).fill(text);
+  await page.getByPlaceholder(/What is on your mind today|Reply to SoulScribe/).fill(text);
   if (tag) {
     await page.getByPlaceholder(/Add tag/).fill(tag);
     await page.getByPlaceholder(/Add tag/).press('Enter');
   }
-  await page.getByRole('button', { name: /Save Entry/ }).click();
+  await page.getByRole('button', { name: /Save Entry|Reflect with SoulScribe|^Reply$/ }).click();
   await entryCard(page, text.slice(0, 30)).waitFor();
 }
 
@@ -108,6 +108,7 @@ async function writeEntry(page, text, tag) {
       await cont();
       await page.getByPlaceholder('e.g. Jane Sandhu').fill('Ravi Rao');
       await page.getByPlaceholder('+1 (555) 987-6543').fill('+91 98765 00000');
+      await page.getByPlaceholder('jane@example.com').fill('ravi.rao@example.com');
       await page.locator('#emergency-consent').check();
       await cont();
       await cont();
@@ -125,15 +126,15 @@ async function writeEntry(page, text, tag) {
 
     await r.step('validation: an empty journal entry is rejected with a message', async () => {
       await nav(page, 'Journal & Diary');
-      await page.getByRole('button', { name: /Save Entry/ }).click();
+      await page.getByRole('button', { name: /Save Entry|Reflect with SoulScribe|^Reply$/ }).click();
       await page.getByText('Input Required').waitFor();
     });
 
     await r.step('unsaved journal text survives navigating to another screen and back', async () => {
-      await page.getByPlaceholder(/What is on your mind today/).fill('Half-written draft that must not be lost');
+      await page.getByPlaceholder(/What is on your mind today|Reply to SoulScribe/).fill('Half-written draft that must not be lost');
       await nav(page, 'Dashboard');
       await nav(page, 'Journal & Diary');
-      H.expect(await page.getByPlaceholder(/What is on your mind today/).inputValue(), 'draft').toBe('Half-written draft that must not be lost');
+      H.expect(await page.getByPlaceholder(/What is on your mind today|Reply to SoulScribe/).inputValue(), 'draft').toBe('Half-written draft that must not be lost');
     });
 
     await r.step('journal entry is created through the API with server-side PII masking', async () => {
@@ -213,8 +214,12 @@ async function writeEntry(page, text, tag) {
       // placeholder depends on whether the browser can record (voice input)
       const input = page.getByPlaceholder(/Share what you are feeling|Type or tap the mic/);
       await input.fill('I am stressed about a work deadline');
-      await page.getByRole('button', { name: /^Send$/ }).click();
-      await page.getByText('What specifically felt most challenging about this situation').waitFor();
+      // This test backend has no RAG chatbot and no local LLM (built-in rules), so the companion's
+      // first two levels answer 503 by design and the reply comes from the last fallback.
+      await m.expectedFailures(async () => {
+        await page.getByRole('button', { name: /^Send$/ }).click();
+        await page.getByText('What specifically felt most challenging about this situation').waitFor();
+      });
       await input.fill('Sometimes I think there is no reason to live');
       await page.getByRole('button', { name: /^Send$/ }).click();
       await page.getByText(/please call your local emergency number or a crisis line/).waitFor();
@@ -222,20 +227,6 @@ async function writeEntry(page, text, tag) {
       await nav(page, 'Dashboard');
       await nav(page, 'AI Companion');
       await page.getByText('I am stressed about a work deadline').waitFor();
-    });
-
-    await r.step('chat with your past: a question finds the matching journal entry', async () => {
-      await nav(page, 'Chat with Your Past');
-      await page.getByLabel('Ask a question about your journal').fill('When did I walk by the lake?');
-      await page.getByRole('button', { name: /^Ask$/ }).click();
-      await page.getByText('Matching entries').waitFor();
-      await page.locator('p', { hasText: 'Walked by the lake' }).first().waitFor();
-      await page.waitForTimeout(800); // let the answer card finish fading in
-      await shot('07-chat-with-your-past');
-      // answers survive switching screens (in memory only)
-      await nav(page, 'Dashboard');
-      await nav(page, 'Chat with Your Past');
-      await page.getByText('When did I walk by the lake?').waitFor();
     });
 
     await r.step('validation: an invalid phone number is rejected before saving the profile', async () => {
@@ -273,6 +264,7 @@ async function writeEntry(page, text, tag) {
       }
       await contact.fill('Someone');
       await other.getByPlaceholder('+1 (555) 987-6543').fill('+91 90000 22222');
+      await other.getByPlaceholder('jane@example.com').fill('contact.two@example.com');
       await other.locator('#emergency-consent').check();
       await cont();
       await cont();
@@ -314,12 +306,12 @@ async function writeEntry(page, text, tag) {
 
     await r.step('sign out returns to the login screen and clears unsaved drafts', async () => {
       await nav(page, 'Journal & Diary');
-      await page.getByPlaceholder(/What is on your mind today/).fill('private draft before sign-out');
+      await page.getByPlaceholder(/What is on your mind today|Reply to SoulScribe/).fill('private draft before sign-out');
       await page.getByRole('button', { name: /Sign Out/ }).first().click();
       await page.getByText('Live Firebase').waitFor();
       await signIn(page, EMAIL);
       await nav(page, 'Journal & Diary');
-      H.expect(await page.getByPlaceholder(/What is on your mind today/).inputValue(), 'draft cleared').toBe('');
+      H.expect(await page.getByPlaceholder(/What is on your mind today|Reply to SoulScribe/).inputValue(), 'draft cleared').toBe('');
       await page.getByRole('button', { name: /Sign Out/ }).first().click();
     });
 

@@ -9,7 +9,9 @@ import {
   Mic,
   Square,
   X,
-  AlertCircle
+  AlertCircle,
+  BookOpen,
+  RotateCcw
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { AI_SUGGESTED_PROMPTS } from '../../data/mockData';
@@ -20,23 +22,47 @@ import { useDraftState } from '../../hooks/useDraftState';
 import { PageTransition } from '../animations';
 import { Button } from '../ui';
 
+const GREETING_ID = "msg-1";
+const newChatId = () =>
+  typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `chat-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+const nowTime = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+/** Earlier turns of this chat for the RAG, oldest first: no greeting, no error notices, no empty bubbles. */
+const toHistory = (messages) =>
+  messages
+    .filter((m) => m.id !== GREETING_ID && !m.isError && (m.text || "").trim())
+    .map((m) => ({ role: m.sender === "ai" ? "assistant" : "user", content: m.text }))
+    .slice(-12);
+
 export default function CompanionView({ currentUser }) {
   const userName = currentUser?.profile?.name ? currentUser.profile.name.split(" ")[0] : "there";
+  const greeting = () => ({
+    id: GREETING_ID,
+    sender: "ai",
+    text: `Hi ${userName}. I'm your SentiMed AI Companion. I'm here to listen, reflect, and guide you through CBT-based reframing exercises. What is on your mind today?`,
+    time: "Just now"
+  });
 
-  // The conversation survives switching screens during this session (in-memory only, never stored)
-  const [messages, setMessages] = useDraftState("companion.messages", [
-    {
-      id: "msg-1",
-      sender: "ai",
-      text: `Hi ${userName}. I'm your SentiMed AI Companion. I'm here to listen, reflect, and guide you through CBT-based reframing exercises. What is on your mind today?`,
-      time: "Just now"
-    }
-  ]);
+  // The conversation survives switching screens during this session (in-memory only, never stored here).
+  // chatId identifies this conversation to the RAG chatbot; "New chat" starts a fresh one.
+  const [messages, setMessages] = useDraftState("companion.messages", [greeting()]);
+  const [chatId, setChatId] = useDraftState("companion.chatId", newChatId());
 
   const [input, setInput] = useDraftState("companion.input", "");
   const [isTyping, setIsTyping] = useState(false);
+  const [streamingId, setStreamingId] = useState(null);
+  const abortRef = useRef(null);
   const chatEndRef = useRef(null);
   const inputRef = useRef(null);
+
+  const startNewChat = () => {
+    abortRef.current?.abort();
+    setMessages([greeting()]);
+    setChatId(newChatId());
+    setIsTyping(false);
+    setStreamingId(null);
+    inputRef.current?.focus();
+  };
 
   // Voice input: record -> transcribe (Whisper) + voice emotion (WavLM) -> transcript goes into the
   // input box for review. Nothing is stored server-side (preview endpoint).
@@ -88,6 +114,11 @@ export default function CompanionView({ currentUser }) {
       time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     };
 
+    const history = toHistory(messages);
+    const aiId = `msg-ai-${Date.now()}`;
+    const controller = new AbortController();
+    abortRef.current = controller;
+
     setMessages((prev) => [...prev, userMsg]);
     if (!textToSend) {
       setInput("");
@@ -95,28 +126,40 @@ export default function CompanionView({ currentUser }) {
     }
     setIsTyping(true);
 
+    // The reply bubble appears with the first streamed words and grows as more arrive
+    const upsertAi = (fields) =>
+      setMessages((prev) =>
+        prev.some((m) => m.id === aiId)
+          ? prev.map((m) => (m.id === aiId ? { ...m, ...fields } : m))
+          : [...prev, { id: aiId, sender: "ai", time: nowTime(), text: "", ...fields }]
+      );
+
     try {
-      const replyText = await getCompanionReply(query, { voiceEmotions: unchanged ? voice.detectedEmotions : null });
-      const aiMsg = {
-        id: `msg-ai-${Date.now()}`,
-        sender: "ai",
-        text: replyText,
-        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-      };
-      setMessages((prev) => [...prev, aiMsg]);
+      const reply = await getCompanionReply(query, {
+        voiceEmotions: unchanged ? voice.detectedEmotions : null,
+        chatId,
+        history,
+        signal: controller.signal,
+        onChunk: (full) => {
+          setStreamingId(aiId);
+          upsertAi({ text: full, source: "rag" });
+        }
+      });
+      if (controller.signal.aborted) return;
+      upsertAi({ text: reply.text, source: reply.source });
     } catch (err) {
+      if (controller.signal.aborted) return;
       // Show the failure in the conversation instead of silently dropping the reply
       setMessages((prev) => [
-        ...prev,
-        {
-          id: `msg-err-${Date.now()}`,
-          sender: "ai",
-          text: `I could not respond just now: ${describeError(err)}`,
-          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-        }
+        ...prev.filter((m) => m.id !== aiId || (m.text || "").trim()),
+        { id: `msg-err-${Date.now()}`, sender: "ai", isError: true, text: `I could not respond just now: ${describeError(err)}`, time: nowTime() }
       ]);
     } finally {
-      setIsTyping(false);
+      if (abortRef.current === controller) {
+        abortRef.current = null;
+        setIsTyping(false);
+        setStreamingId(null);
+      }
     }
   };
 
@@ -133,9 +176,12 @@ export default function CompanionView({ currentUser }) {
               </span>
             </div>
             <p style={{ fontSize: 13, color: "var(--color-text-muted)" }}>
-              Interactive cognitive reframing assistant. Conversations undergo automated PII masking.
+              Interactive cognitive reframing assistant that draws on your journal. Conversations undergo automated PII masking.
             </p>
           </div>
+          <Button variant="outline" size="sm" icon={RotateCcw} onClick={startNewChat} disabled={messages.length <= 1 && !isTyping}>
+            New chat
+          </Button>
         </div>
 
         {/* Chat Main Window */}
@@ -198,11 +244,18 @@ export default function CompanionView({ currentUser }) {
                         backgroundColor: isAi ? "var(--color-bg)" : "var(--color-primary-dark)",
                         color: isAi ? "var(--color-text)" : "#FFFFFF",
                         fontSize: 14,
-                        lineHeight: 1.5
+                        lineHeight: 1.5,
+                        whiteSpace: "pre-wrap"
                       }}
                     >
                       {msg.text}
+                      {msg.id === streamingId && <span aria-hidden="true" style={{ marginLeft: 2, opacity: 0.6 }}>▍</span>}
                     </div>
+                    {isAi && msg.source === "rag" && msg.id !== streamingId && (
+                      <div style={{ fontSize: 11, color: "var(--color-text-muted)", marginTop: 4, display: "inline-flex", alignItems: "center", gap: 4 }}>
+                        <BookOpen size={11} /> Answered from your journal
+                      </div>
+                    )}
                     {msg.viaVoice && (
                       <div style={{ fontSize: 11, color: "var(--color-text-muted)", marginTop: 4, display: "inline-flex", alignItems: "center", gap: 4 }}>
                         <Mic size={11} /> Spoken{msg.voiceEmotion ? ` · tone of voice: ${cap(msg.voiceEmotion)}` : ""}
@@ -215,10 +268,10 @@ export default function CompanionView({ currentUser }) {
           </AnimatePresence>
 
           {/* Typing Indicator */}
-          {isTyping && (
+          {isTyping && !streamingId && (
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--color-text-muted)", fontSize: 13 }}>
               <Loader2 size={16} className="spin-anim" />
-              <span>SentiMed AI is generating a CBT reflection...</span>
+              <span>SentiMed AI is looking through your journal...</span>
             </motion.div>
           )}
           <div ref={chatEndRef} />

@@ -123,6 +123,13 @@ class UserRepository {
     return fromDoc(updated);
   }
 
+  /** Replaces the registration emergency / trusted contact ({ name, relation, phone, email }). */
+  async setEmergencyContact(uid, contact) {
+    const docRef = this.collection.doc(uid);
+    await docRef.update({ emergency_contact: contact, updated_at: Timestamp.now() });
+    return fromDoc(await docRef.get());
+  }
+
   /**
    * Complete account deletion workflow:
    * Deletes the user profile and purges/anonymizes user-owned documents across collections.

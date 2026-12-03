@@ -53,7 +53,9 @@ const onboardingSchema = z.object({
   emergency_contact: z.object({
     name: z.string().trim().min(1).max(100),
     relation: z.string().trim().min(1).max(50),
-    phone: phoneSchema
+    phone: phoneSchema,
+    // The trusted contact SoulScribe's red zone emails after 3 skipped check-ins
+    email: z.string().trim().email().max(255).optional()
   }).strict(),
   wellness_answers: z.object({
     mood: z.string().max(30).optional(),

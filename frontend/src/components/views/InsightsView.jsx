@@ -127,18 +127,13 @@ export default function InsightsView({ entries = [], onNotification }) {
           <div className="card" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
             <h3 style={{ fontSize: 16, fontWeight: 700 }}>Multimodal Modality Comparison</h3>
             <p style={{ fontSize: 12, color: "var(--color-text-muted)" }}>
-              Correlation between text analysis, voice pitch variance, and facial micro-expression telemetry.
+              Average sentiment from the words you wrote or spoke (SoulScribe text model) and, for voice entries, from your tone of voice (WavLM).
             </p>
-            <SentimentBar value={stats.averageSentiment} label="Textual NLP Processing" />
+            <SentimentBar value={stats.averageSentiment} label="Words (text emotion model)" />
             {stats.voiceAverage !== null ? (
-              <SentimentBar value={stats.voiceAverage} label="Vocal Prosody & Tone" />
+              <SentimentBar value={stats.voiceAverage} label="Tone of voice (voice emotion model)" />
             ) : (
-              <p style={{ fontSize: 12, color: "var(--color-text-muted)" }}>Vocal Prosody & Tone: no voice entries yet.</p>
-            )}
-            {stats.videoAverage !== null ? (
-              <SentimentBar value={stats.videoAverage} label="Facial Biomarker Analysis" />
-            ) : (
-              <p style={{ fontSize: 12, color: "var(--color-text-muted)" }}>Facial Biomarker Analysis: no video entries yet.</p>
+              <p style={{ fontSize: 12, color: "var(--color-text-muted)" }}>Tone of voice: no voice entries yet.</p>
             )}
           </div>
         </div>

@@ -62,6 +62,13 @@ Backend `.env`: `USE_MOCK_MODELS=false`, `MODEL_API_BASE_URL=http://localhost:80
 - `POST /api/analysis/memories` `{content}`: `[{text, type, score}]` (local LLM)
 - `POST /api/analysis/embed` `{texts: [..≤64]}`: `{model, dim, embeddings}` (unit-length vectors; cosine = dot product)
 - `POST /api/analysis/ask` `{question, entries: [{id, date, text, emotion}]}`: `{answer, cited_entry_ids}` (local LLM answers only from the given entries)
+- `POST /api/analysis/summary` `{content, emotions}`: `{summary, themes}` (local LLM; used when the backend has no Gemini key)
+- `POST /api/analysis/companion` `{content, emotions, summary, themes, related, history, crisis}`: `{message}` (reflective message after a journal entry)
+- `POST /api/analysis/chat` `{message, history, related, emotions, crisis}`: `{message}` (AI Companion chat reply while the RAG chatbot is offline)
+
+**Missing weights:** without `wavlm_best_weights.pt` the service still starts; `/health` shows
+`audio_wavlm: false` and `/api/analysis/audio` answers 503 (the app shows "voice analysis unavailable").
+Without the SoulScribe text weights the fallback text model below is used.
 
 The three LLM routes share one generation per text (cached), so a journal entry costs a single
 LLM call. The model must answer with JSON whose labels are on fixed lists (`llm_backend.py`); an

@@ -18,6 +18,15 @@ const server = app.listen(config.port, () => {
 // Live sync: refresh every connected Google Fit account in the background (no-op if not configured)
 require('./services/fitness/googleFitService').startAutoSync();
 
+// Red zone: every hour, daily check-ins left unanswered for 24 h count as ignored (and can escalate),
+// also for users who no longer open the app
+const wellbeingService = require('./services/wellbeingService');
+const runRedZoneSweep = () => wellbeingService.sweepMissedCheckIns()
+  .then((r) => { if (r.users_checked) logger.info('Red-zone sweep', r); })
+  .catch((err) => logger.error('Red-zone sweep failed', { error: err.message }));
+setTimeout(runRedZoneSweep, 60 * 1000).unref();
+setInterval(runRedZoneSweep, 60 * 60 * 1000).unref();
+
 // Graceful shutdown handling
 function gracefulShutdown(signal) {
   logger.info(`Received ${signal}. Gracefully shutting down HTTP server...`);

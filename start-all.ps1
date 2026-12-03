@@ -1,6 +1,6 @@
 # Starts the whole SentiMed stack locally, each service in its own window:
 #   1. AI model service  http://localhost:8000   (Whisper + WavLM voice + text emotion, GPU if available)
-#   2. Backend API       http://localhost:5000   (uses the model service; backend/.env)
+#   2. Backend API       http://localhost:<PORT from backend/.env, default 5000>   (uses the model service)
 #   3. Frontend          http://localhost:5173   (Vite; /api is proxied to the backend)
 # A service that is already running is left alone. Close a window (or Ctrl+C in it) to stop that service.
 #
@@ -8,6 +8,23 @@
 
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
+
+# Fresh clone: start from the example config (no secrets in it; Firebase credentials are added by hand)
+$envExample = Join-Path $root 'backend\.env.example'
+if (-not (Test-Path (Join-Path $root 'backend\.env')) -and (Test-Path $envExample)) {
+  Copy-Item $envExample (Join-Path $root 'backend\.env')
+  Write-Host 'Created backend\.env from backend\.env.example (add Firebase credentials for Live mode; see README).' -ForegroundColor Yellow
+}
+
+# Backend port: PORT in backend/.env (e.g. 5001 where 5000 is taken), else 5000. The frontend proxy
+# (VITE_DEV_API_PROXY_TARGET in frontend/.env.local) must point at the same port.
+$backendPort = 5000
+$envFile = Join-Path $root 'backend\.env'
+if (Test-Path $envFile) {
+  $line = Get-Content $envFile | Where-Object { $_ -match '^\s*PORT\s*=\s*(\d+)' } | Select-Object -First 1
+  if ($line -and $line -match '(\d+)') { $backendPort = [int]$Matches[1] }
+}
+$backendUrl = "http://localhost:$backendPort"
 
 function Test-Url($url) {
   try { Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 3 | Out-Null; return $true } catch { return $false }
@@ -51,16 +68,16 @@ if (Test-Url 'http://localhost:8000/health') {
 
 # --- 2. Backend -----------------------------------------------------------------
 $backendDir = Join-Path $root 'backend'
-if (Test-Port 5000) {
+if (Test-Port $backendPort) {
   $fresh = $false
-  try { $fresh = [bool]((Invoke-WebRequest -Uri 'http://localhost:5000/api/health' -UseBasicParsing -TimeoutSec 3).Headers['Content-Security-Policy']) } catch {}
-  if ($fresh) { Write-Host '[2/3] Backend already running on :5000' }
-  else { Write-Host '[2/3] Port 5000 is used by an OLD backend process. Stop it (close its window / Ctrl+C) and run this script again.' -ForegroundColor Red }
+  try { $fresh = [bool]((Invoke-WebRequest -Uri "$backendUrl/api/health" -UseBasicParsing -TimeoutSec 3).Headers['Content-Security-Policy']) } catch {}
+  if ($fresh) { Write-Host "[2/3] Backend already running on :$backendPort" }
+  else { Write-Host "[2/3] Port $backendPort is used by an OLD backend process. Stop it (close its window / Ctrl+C) and run this script again." -ForegroundColor Red }
 } else {
   if (-not (Test-Path (Join-Path $backendDir 'node_modules'))) { Write-Host '      installing backend packages...'; Push-Location $backendDir; npm install; Pop-Location }
   Write-Host '[2/3] Starting backend'
-  Start-ServiceWindow 'SentiMed - Backend :5000' $backendDir 'npm start'
-  Wait-Healthy 'backend' 'http://localhost:5000/api/health' 60 | Out-Null
+  Start-ServiceWindow "SentiMed - Backend :$backendPort" $backendDir 'npm start'
+  Wait-Healthy 'backend' "$backendUrl/api/health" 60 | Out-Null
 }
 
 # --- 3. Frontend ----------------------------------------------------------------
@@ -77,7 +94,7 @@ if (Test-Port 5173) {
 # --- Summary --------------------------------------------------------------------
 Write-Host ''
 try {
-  $m = (Invoke-RestMethod -Uri 'http://localhost:5000/api/health/model' -TimeoutSec 5).data
+  $m = (Invoke-RestMethod -Uri "$backendUrl/api/health/model" -TimeoutSec 5).data
   if ($m.adapter -eq 'mock') { Write-Host 'AI: backend uses BUILT-IN rules (set USE_MOCK_MODELS=false and MODEL_API_BASE_URL in backend\.env)' -ForegroundColor Yellow }
   elseif ($m.status -eq 'healthy') { Write-Host ("AI: live on {0} - voice:{1} text:{2} ({3}) whisper:{4} llm:{5} search:{6}" -f $m.upstream.device, $m.upstream.models.audio_wavlm, $m.upstream.models.text_soulscribe, $m.upstream.models.text_model, $m.upstream.models.whisper, $m.upstream.models.llm, [bool]$m.upstream.models.embedder) -ForegroundColor Green }
   else { Write-Host 'AI: model service unreachable - backend falls back to built-in rules' -ForegroundColor Yellow }

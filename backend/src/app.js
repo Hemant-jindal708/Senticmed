@@ -23,6 +23,8 @@ const doctorRoutes = require('./routes/doctors.routes');
 const adminRoutes = require('./routes/admin.routes');
 const careRoutes = require('./routes/care.routes');
 const googleFitRoutes = require('./routes/googleFit.routes');
+const companionRoutes = require('./routes/companion.routes');
+const wellbeingRoutes = require('./routes/wellbeing.routes');
 
 const app = express();
 
@@ -98,6 +100,10 @@ app.use('/api/patients', patientRoutes);
 app.use('/api/doctors', doctorRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/google-fit', googleFitRoutes);
+app.use('/api/companion', companionRoutes);
+app.use('/api/journal-sessions', wellbeingRoutes.sessions);
+app.use('/api/threads', wellbeingRoutes.threads);
+app.use('/api/wellbeing', wellbeingRoutes.wellbeing);
 app.use('/api', careRoutes);
 
 // Catch-all for undefined API routes

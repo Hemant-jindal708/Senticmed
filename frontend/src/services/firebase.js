@@ -143,7 +143,17 @@ async function explicitAuthFlow(run) {
   authSequence += 1;
   explicitFlows += 1;
   try {
-    return await run();
+    const user = await run();
+    // A sign-in starts a new journaling session (it ends at sign-out). Restoring a signed-in user
+    // after a page refresh does not come through here, so a refresh stays in the same session.
+    if (user?.role === "patient") {
+      try {
+        await api.post("/journal-sessions/start", undefined, { timeoutMs: 5000 });
+      } catch (err) {
+        console.warn("Could not start a journaling session; the first entry will open one.", err?.code || err);
+      }
+    }
+    return user;
   } finally {
     explicitFlows -= 1;
   }

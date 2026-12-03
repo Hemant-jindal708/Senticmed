@@ -6,10 +6,17 @@ const modelService = require('./modelService');
 const accessPolicy = require('./accessPolicy');
 const fitnessRepository = require('../repositories/fitnessRepository');
 const pastService = require('./pastService');
+const llmService = require('./llmService');
+const ragService = require('./ragService');
+const threadService = require('./threadService');
+const journalSessionService = require('./journalSessionService');
+const { scoreEntry } = require('./emotionScoring');
 const { Timestamp } = require('../config/firebase/firestore');
 const logger = require('../utils/logger');
 
 const { httpError } = accessPolicy;
+
+const DEFERRED_ANALYSIS_DELAY_MS = 25000;
 
 // Regex-based PII scrubber (simulating Presidio anonymizer)
 function scrubPII(text) {
@@ -46,11 +53,23 @@ class JournalService {
    * Creates an entry from user-authored input only. Masking, emotion/intent/safety analysis
    * and the CBT prompt are always computed here; the request schema rejects client-supplied values.
    */
+  /**
+   * SoulScribe pipeline for one entry:
+   *   1. text emotion model -> emotions, each scored +1 / 0 / -1
+   *   2. LLM summary of the entry
+   *   3. RAG: earlier entries whose summaries are most similar
+   *   4. LLM reflective message from the emotions, the themes, the similar past entries and the
+   *      earlier turns of this thread
+   * The entry is saved into the user's open session (one per login) and into a thread.
+   * Intent, the CBT prompt and memories use the slower local LLM, so they are computed after
+   * the response (see _deferredAnalysis); the user never waits for them.
+   */
   async createEntry(userId, data, { precomputedEmotions = null } = {}) {
+    const started = Date.now();
     const maskedContent = scrubPII(data.content);
     const now = Timestamp.now();
 
-    // precomputedEmotions comes only from server-side voice analysis (createVoiceEntry), never from a request body
+    // 1. Emotions. precomputedEmotions comes only from server-side voice analysis (createVoiceEntry)
     const detectedEmotions = precomputedEmotions
       ? { ...precomputedEmotions }
       : await modelService.analyzeEmotions(maskedContent, data.input_source || 'text', data.vocal_prosody || null);
@@ -59,19 +78,35 @@ class JournalService {
       detectedEmotions.correction_reason = 'self_reported_at_entry';
       detectedEmotions.user_correction_timestamp = now;
     }
+    const emotionScore = scoreEntry(detectedEmotions);
+
+    // Session (one per login) + thread (new, or the conversation being continued)
+    const session = await journalSessionService.ensureOpen(userId);
+    const { thread } = await threadService.resolveForEntry(userId, session, data.thread_id);
 
     // Wearable context for the safety check: what the client sent, else the latest synced Google Fit day
-    const biometrics = data.biometrics || (await latestFitnessBiometrics(userId));
-
-    const intentObject = await modelService.analyzeIntent(maskedContent);
+    const [biometrics, history] = await Promise.all([
+      data.biometrics ? Promise.resolve(data.biometrics) : latestFitnessBiometrics(userId),
+      journalRepository.listForAnalysis(userId, { limit: 500 })
+    ]);
     const safetyFlags = await modelService.analyzeSafety(maskedContent, detectedEmotions, biometrics);
-    const reflectionPrompt = await modelService.generateReflection(
-      maskedContent,
-      detectedEmotions.primary_state,
-      detectedEmotions.sentiment_score,
-      intentObject.intent,
-      data.extracted_themes || []
-    );
+
+    // 2. Summary, 3. similar past entries (by summary), 4. reflective message
+    const summary = await llmService.summarize(maskedContent, emotionScore.labels);
+    const summaryVector = await ragService.embed(summary.summary);
+    const threadHistory = threadService.history(history, thread.id);
+    const related = await ragService.findRelated(userId, summaryVector, history, new Set(threadHistory.map((h) => h.id)));
+    const reflection = await llmService.reflect({
+      text: maskedContent,
+      labels: emotionScore.labels,
+      summary: summary.summary,
+      themes: summary.themes,
+      related,
+      history: threadHistory,
+      crisis: Boolean(safetyFlags.crisis_language_detected)
+    });
+
+    const reflectionPrompt = { prompt_text: '', prompt_type: 'cbt_clarification' };
     if (data.reflection_response) {
       reflectionPrompt.user_response = scrubPII(data.reflection_response);
       reflectionPrompt.user_response_timestamp = now;
@@ -87,48 +122,97 @@ class JournalService {
       biometrics,
       visibility: data.visibility,
       detected_emotions: detectedEmotions,
-      intent_object: intentObject,
+      intent_object: null,
       safety_flags: safetyFlags,
-      reflection_prompt: reflectionPrompt
+      reflection_prompt: reflectionPrompt,
+      session_id: session.id,
+      thread_id: thread.id,
+      emotion_score: emotionScore,
+      summary: { text: summary.summary, themes: summary.themes, source: summary.source, model: summary.model },
+      soul_reflection: {
+        message: reflection.message,
+        source: reflection.source,
+        model: reflection.model,
+        related,
+        generated_at: Timestamp.now()
+      }
+    });
+    logger.info('Journal entry analysed', {
+      ms: Date.now() - started,
+      summary: summary.source,
+      reflection: reflection.source,
+      related: related.length
     });
 
-    // Dual-write to reflection_prompts_and_responses for standalone CBT tracking
-    if (reflectionPrompt && reflectionPrompt.prompt_text) {
-      try {
-        await reflectionRepository.create(userId, {
-          entry_id: savedEntry.id,
-          prompt_text: reflectionPrompt.prompt_text,
-          prompt_type: reflectionPrompt.prompt_type || 'cbt_clarification',
-          cbt_technique_used: reflectionPrompt.cbt_technique_used || 'cognitive_exploration'
-        });
-      } catch (err) {
-        logger.warn('Failed to mirror prompt to reflection collection', { error: err.message });
-      }
-    }
-
-    // Auto-extract memories if applicable
-    try {
-      const extractedMemories = await modelService.extractMemories(maskedContent, detectedEmotions.primary_state);
-      for (const mem of extractedMemories) {
-        await memoryRepository.create(userId, {
-          memory_text: mem.text,
-          memory_type: mem.type,
-          importance_score: mem.score,
-          metadata: { associated_entry_id: savedEntry.id, extraction_confidence: mem.score }
-        });
-      }
-    } catch (memErr) {
-      logger.warn('Failed to extract memories', { error: memErr.message });
-    }
+    await Promise.all([
+      ragService.indexSummary(savedEntry, summaryVector),
+      threadService.touch(thread, { title: summary.summary }).catch((err) => logger.warn('Could not update thread', { error: err.message }))
+    ]);
 
     if (safetyFlags.severity_flag === 'high') {
       await this.dispatchHighSeverityAlerts(userId, savedEntry.id);
     }
 
-    // Embed for "Chat with your past" in the background; journaling never waits for it
+    // Embed the full text for "Chat with your past" in the background; journaling never waits for it
     pastService.indexEntry(savedEntry);
 
+    // Intent / CBT prompt / memories: inline with the built-in rules (instant), in the background
+    // when they come from the local LLM (several seconds)
+    if (modelService.usingFallbackOnly) {
+      Object.assign(savedEntry, await this._deferredAnalysis(userId, savedEntry, data.extracted_themes || []));
+    } else {
+      // Without Gemini the local LLM also writes the summaries/reflections: start the slow analysis
+      // later, when the user is most likely reading the reflection, so the next entry is not kept waiting
+      const delay = llmService.geminiConfigured ? 0 : DEFERRED_ANALYSIS_DELAY_MS;
+      setTimeout(() => this._deferredAnalysis(userId, savedEntry, data.extracted_themes || []), delay).unref?.();
+    }
+
     return { ...savedEntry, access: 'owner' };
+  }
+
+  /**
+   * Intent, CBT reflection prompt and memories for a saved entry. Never throws.
+   * Returns the fields it stored ({ intent_object, reflection_prompt }).
+   */
+  async _deferredAnalysis(userId, entry, themes) {
+    const out = {};
+    try {
+      const content = entry.masked_content;
+      const emotions = entry.detected_emotions;
+      const intentObject = await modelService.analyzeIntent(content);
+      const prompt = await modelService.generateReflection(content, emotions.primary_state, emotions.sentiment_score, intentObject.intent, themes);
+      const reflectionPrompt = {
+        prompt_text: prompt.prompt_text,
+        prompt_type: prompt.prompt_type || 'cbt_clarification',
+        generated_at: Timestamp.now()
+      };
+      await journalRepository.update(entry.id, userId, { intent_object_replace: intentObject, reflection_prompt_replace: reflectionPrompt });
+      out.intent_object = intentObject;
+      out.reflection_prompt = { ...entry.reflection_prompt, ...reflectionPrompt };
+
+      // Dual-write to reflection_prompts_and_responses for standalone CBT tracking
+      if (reflectionPrompt.prompt_text) {
+        await reflectionRepository.create(userId, {
+          entry_id: entry.id,
+          prompt_text: reflectionPrompt.prompt_text,
+          prompt_type: reflectionPrompt.prompt_type,
+          cbt_technique_used: prompt.cbt_technique_used || 'cognitive_exploration'
+        }).catch((err) => logger.warn('Failed to mirror prompt to reflection collection', { error: err.message }));
+      }
+
+      const extractedMemories = await modelService.extractMemories(content, emotions.primary_state);
+      for (const mem of extractedMemories) {
+        await memoryRepository.create(userId, {
+          memory_text: mem.text,
+          memory_type: mem.type,
+          importance_score: mem.score,
+          metadata: { associated_entry_id: entry.id, extraction_confidence: mem.score }
+        });
+      }
+    } catch (err) {
+      logger.warn('Background analysis of journal entry failed', { error: err.message });
+    }
+    return out;
   }
 
   /**
@@ -173,7 +257,8 @@ class JournalService {
         visibility: meta.visibility,
         extracted_themes: meta.extracted_themes,
         self_reported_emotion: meta.self_reported_emotion,
-        reflection_response: meta.reflection_response
+        reflection_response: meta.reflection_response,
+        thread_id: meta.thread_id
       },
       { precomputedEmotions }
     );
@@ -232,8 +317,10 @@ class JournalService {
       payload.edited_at = now;
       const emotions = await modelService.analyzeEmotions(payload.masked_content, existing.input_source || 'text', null);
       payload.detected_emotions = emotions; // merged in the repository, so a self-reported emotion is kept
-      payload.intent_object = await modelService.analyzeIntent(payload.masked_content);
+      payload.emotion_score = scoreEntry({ ...(existing.detected_emotions || {}), ...emotions });
       payload.safety_flags = await modelService.analyzeSafety(payload.masked_content, emotions, existing.biometrics || null);
+      const summary = await llmService.summarize(payload.masked_content, payload.emotion_score.labels);
+      payload.summary = { text: summary.summary, themes: summary.themes, source: summary.source, model: summary.model };
       becameHighSeverity = payload.safety_flags.severity_flag === 'high' && existing.safety_flags?.severity_flag !== 'high';
     }
 
@@ -256,13 +343,26 @@ class JournalService {
         correction_reason: updates.detected_emotions.correction_reason || null,
         user_correction_timestamp: now
       };
+      // the user's own label replaces the model's in the +1/0/-1 scoring
+      if (!payload.emotion_score) {
+        const existing = await journalRepository.getById(id);
+        if (existing && existing.user_id === userId) {
+          payload.emotion_score = scoreEntry({ ...(existing.detected_emotions || {}), ...payload.detected_emotions });
+        }
+      } else {
+        payload.emotion_score = scoreEntry({ ...payload.detected_emotions, fine_grained_emotions: [] });
+      }
     }
 
     const res = await journalRepository.update(id, userId, payload);
     if (res.notFound) throw notFound();
     if (res.forbidden) throw notOwner();
     if (becameHighSeverity) await this.dispatchHighSeverityAlerts(userId, id);
-    if (payload.masked_content !== undefined) pastService.indexEntry(res.data);
+    if (payload.masked_content !== undefined) {
+      pastService.indexEntry(res.data);
+      ragService.indexSummary(res.data);
+      this._deferredAnalysis(userId, res.data, res.data.extracted_themes || []);
+    }
     return { ...res.data, visibility: accessPolicy.entryVisibility(res.data), access: 'owner' };
   }
 
@@ -270,7 +370,7 @@ class JournalService {
     const res = await journalRepository.delete(id, userId);
     if (res.notFound) throw notFound();
     if (res.forbidden) throw notOwner();
-    await pastService.removeEntry(id);
+    await Promise.all([pastService.removeEntry(id), ragService.removeEntry(id)]);
     return res;
   }
 

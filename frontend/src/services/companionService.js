@@ -5,7 +5,7 @@
  */
 
 import { isRealFirebaseConfigured } from "./firebase";
-import { api } from "./apiClient";
+import { api, streamPost } from "./apiClient";
 
 const MOCK_AI_RESPONSES = [
   "Thank you for sharing that with me. It takes courage to put your thoughts into words. When you notice that feeling, what physical sensations do you experience first?",
@@ -74,11 +74,18 @@ export async function transcribeCompanionVoice(audio) {
 }
 
 /**
- * Companion reply. Live: emotion -> safety -> CBT reflection via the backend (no chat text is stored).
+ * Companion reply. Resolves { text, source } with source "rag" | "reflection" | "crisis" | "sandbox".
+ *
+ * Live: emotion -> safety check on the words (crisis language always gets the crisis reply), then the
+ * RAG chatbot answers from the user's journal, streamed through the backend (POST /companion/chat/stream,
+ * the backend adds the user id from the sign-in token). `onChunk(fullTextSoFar)` is called as the answer
+ * arrives. If the RAG is offline, the local CBT reflection is used instead.
  * Sandbox: the local rule-based replies above.
+ *
+ * history: earlier messages of this chat, oldest first, as { role: "user" | "assistant", content }.
  */
-export const getCompanionReply = async (userMessage, { voiceEmotions = null } = {}) => {
-  if (!isRealFirebaseConfigured) return generateCompanionReply(userMessage);
+export const getCompanionReply = async (userMessage, { voiceEmotions = null, chatId, history = [], onChunk, signal } = {}) => {
+  if (!isRealFirebaseConfigured) return { text: await generateCompanionReply(userMessage), source: "sandbox" };
 
   // A spoken message already has an emotion from the voice + text models; typed text is analysed here.
   // The safety check below always runs on the words (and keeps the server's crisis-language floor).
@@ -91,12 +98,50 @@ export const getCompanionReply = async (userMessage, { voiceEmotions = null } = 
       sentiment_score: emotions.sentiment_score
     }
   });
-  if (safety.severity_flag === "high" || safety.crisis_language_detected) return CRISIS_REPLY;
+  if (safety.severity_flag === "high" || safety.crisis_language_detected) return { text: CRISIS_REPLY, source: "crisis" };
 
+  if (chatId) {
+    let streamed = "";
+    try {
+      const text = await streamPost(
+        "/companion/chat/stream",
+        { chatId, query: userMessage, history: history.slice(-12) },
+        {
+          signal,
+          onChunk: (_piece, full) => {
+            streamed = full;
+            onChunk?.(full);
+          }
+        }
+      );
+      if (text.trim()) return { text: text.trim(), source: "rag" };
+    } catch (err) {
+      if (signal?.aborted) throw err;
+      // Part of the answer already arrived: keep it rather than replacing it with something else
+      if (streamed.trim()) return { text: streamed.trim(), source: "rag" };
+      console.warn("Companion RAG unavailable, using the local companion model:", err?.message || err);
+    }
+  }
+
+  // RAG offline: a conversational reply from the local LLM (chat history + related journal entries)
+  try {
+    const { data: local } = await api.post(
+      "/companion/chat/local",
+      { ...(chatId ? { chatId } : {}), query: userMessage, history: history.slice(-12) },
+      { timeoutMs: 90000 }
+    );
+    if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+    if (local?.message?.trim()) return { text: local.message.trim(), source: "local_llm" };
+  } catch (err) {
+    if (signal?.aborted) throw err;
+    console.warn("Local companion model unavailable, using a reflection question:", err?.message || err);
+  }
+
+  // Last resort: one reflection question
   const { data: reflection } = await api.post("/analysis/reflection", {
     content: userMessage,
     primary_emotion: emotions.primary_state,
     sentiment_score: emotions.sentiment_score
   });
-  return reflection.prompt_text;
+  return { text: reflection.prompt_text, source: "reflection" };
 };
