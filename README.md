@@ -42,7 +42,42 @@ Some things are deliberately **not in git**, so a clone runs in one of three mod
 |---|---|---|
 | Firebase service-account key (`*-firebase-adminsdk-*.json`) | `backend/`, path set in `FIREBASE_SERVICE_ACCOUNT_PATH` in `backend/.env` | Secret: full admin access to the database |
 | Firebase web config (`VITE_FIREBASE_API_KEY`, `..._APP_ID`, `..._MESSAGING_SENDER_ID`) | `frontend/.env.local` (copy `frontend/.env.example`) | Project-specific |
-| `model_weights_text_model.pt` (1.4 GB), `wavlm_best_weights.pt` (1.3 GB) | `Sentic Med AI_ML/` | Too large for GitHub (100 MB limit). Link: *[ADD DRIVE LINK]* |
+| `model_weights_text_model.pt` (1.4 GB), `wavlm_best_weights.pt` (1.3 GB) | `Sentic Med AI_ML/` | Too large for GitHub (100 MB limit). Download steps below |
+
+### Required: download the AI model weights
+
+The trained models are **not in this repository**. Without them, the app runs, but the real AI
+(SoulScribe text emotion and the voice model) is missing. Do this once after cloning:
+
+1. **Download the zip** from: *[ADD DRIVE LINK]*
+2. **Extract** the zip. It contains these two files:
+   - `model_weights_text_model.pt` (≈ 1.4 GB): SoulScribe V8 text emotion model
+   - `wavlm_best_weights.pt` (≈ 1.3 GB): WavLM voice emotion model
+3. **Paste both files into the `Sentic Med AI_ML` folder** at the root of the project. Put the
+   files themselves there, not a sub-folder from the zip. The folder must then look like this:
+
+   ```
+   Capstone/
+   └── Sentic Med AI_ML/
+       ├── model_weights_text_model.pt      ← from the zip
+       ├── wavlm_best_weights.pt            ← from the zip
+       ├── fusion_pipeline.py               (already in the repo)
+       ├── wavlm_attentive_emotion_pipeline.py
+       ├── label_list.json
+       ├── thresholds.json
+       └── label_encoder_classes.npy
+   ```
+
+   Keep the file names exactly as shown. Git ignores `.pt` files, so they are never committed by accident.
+4. **Check:** start the model service (or `start-all`) and open http://localhost:8000/health. It
+   should show `"text_model": "soulscribe-v8"` and `"audio_wavlm": true`.
+   - `"text_model": "roberta-base-go_emotions"` means the text file was not found, so a fallback model is used.
+   - `"audio_wavlm": false` means the voice file was not found, so voice journaling is switched off.
+
+   In both cases, check that the file is directly inside `Sentic Med AI_ML/` and its name matches exactly.
+
+If Google Drive splits the download into several zips, extract them all and copy the two `.pt`
+files into the folder the same way.
 
 Missing pieces never crash the app. Without `backend/.env`, `start-all` creates one from
 `backend/.env.example`. Without Firebase credentials the backend starts and reports Firestore as
@@ -86,7 +121,8 @@ python -m venv .venv
 .venv\Scripts\pip install -r requirements.txt     # also needs ffmpeg on PATH
 ```
 
-The model weights (`Sentic Med AI_ML/`) are not in git; get them from the ML team's Drive.
+The model weights are not in git: download the zip and paste the two `.pt` files into
+`Sentic Med AI_ML/` (see [Required: download the AI model weights](#required-download-the-ai-model-weights)).
 `backend/.env` needs `USE_MOCK_MODELS=false` and `MODEL_API_BASE_URL=http://localhost:8000`,
 and, for Google Fit, `GOOGLE_FIT_CLIENT_ID/SECRET` + `TOKEN_ENCRYPTION_KEY`
 (see `backend/docs/GOOGLE_FIT_AND_SECURITY.md`).
